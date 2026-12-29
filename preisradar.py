@@ -111,7 +111,7 @@ class Radar:
                 anzahl += 1
                 vorher = self.deals.get(t["id"], {})
                 t["entdeckt"] = vorher.get("entdeckt", jetzt)
-                for feld in ("abgelaufen", "geprueft"):
+                for feld in ("abgelaufen", "geprueft", "gemeldet"):
                     if feld in vorher:
                         t[feld] = vorher[feld]
                 t["preisfehler"] = t["preisfehler"] or vorher.get("preisfehler", False)

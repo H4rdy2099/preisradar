@@ -30,6 +30,13 @@ FEEDS = [
     ("mydealz Preisfehler", "https://www.mydealz.de/rss/gruppe/preisfehler", "pepper"),
     ("Preisjäger (AT)", "https://www.preisjaeger.at/rss/gruppe/elektronik", "pepper"),
     ("Preisjäger Grafikkarten", "https://www.preisjaeger.at/rss/gruppe/grafikkarten", "pepper"),
+    ("Preisjäger Monitore", "https://www.preisjaeger.at/rss/gruppe/monitor", "pepper"),
+    ("Preisjäger SSD", "https://www.preisjaeger.at/rss/gruppe/ssd", "pepper"),
+    ("Preisjäger Prozessoren", "https://www.preisjaeger.at/rss/gruppe/prozessoren", "pepper"),
+    ("Preisjäger Computer", "https://www.preisjaeger.at/rss/gruppe/computer", "pepper"),
+    ("Preisjäger Gaming", "https://www.preisjaeger.at/rss/gruppe/gaming", "pepper"),
+    ("Sparhamster (AT)", "https://www.sparhamster.at/feed/", "blog"),
+    ("Preispirat (CH)", "https://www.preispirat.ch/feed/", "schweiz"),
     ("MonsterDealz", "https://www.monsterdealz.de/elektronik-computer/feed", "blog"),
     ("DealDoktor", "https://www.dealdoktor.de/feed/", "blog"),
     ("Mein-Deal", "https://www.mein-deal.com/feed/", "blog"),
@@ -128,14 +135,15 @@ def hardware(titel, typ=""):
 
 # ---------------------------------------------------------------- MonsterDealz, DealDoktor
 
-SHOPS = ["Amazon", "eBay", "Otto", "CHECK24", "MediaMarkt", "Saturn", "Alternate", "Mindfactory",
+SHOPS = ["Digitec", "Brack", "Interdiscount", "nettoshop", "Microspot", "Fust", "DayDeal", "Fnac", "Steg",
+         "0815", "Cyberport", "e-tec", "Electronic4you", "Amazon", "eBay", "Otto", "CHECK24", "MediaMarkt", "Saturn", "Alternate", "Mindfactory",
          "notebooksbilliger", "Caseking", "Cyberport", "Galaxus", "Proshop", "Coolblue",
          "Computeruniverse", "Playox", "Digitec", "Kaufland", "Voelkner", "Technikdirekt", "Bürobedarf Thüringen", "Crucial", "Corsair", "Razer", "ASUS", "MSI", "Acer", "LG", "Hofer", "notebook.de", "Gravis", "cw-mobile", "Quelle", "BAUR", "iBOOD", "Tchibo", "NBB", "Netto", "Lidl", "ALDI", "Euronics", "expert", "ALZA",
          "Joybuy", "AliExpress", "Geekbuying", "tink", "Dell", "Lenovo", "HP", "Samsung",
          "Logitech", "Medion", "ARLT", "Jacob", "Conrad", "Reichelt", "office-partner"]
 INHALT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 BETRAG = re.compile(bot.ZAHL + r"\s*(?:€|euro\b)", re.I)
-STATT = re.compile(r"\(\s*statt\s+(?:ca\. ?)?" + bot.ZAHL + r"\s*€", re.I)
+STATT = re.compile(r"\(?\s*\bstatt\s+(?:ca\. ?)?" + bot.ZAHL + r"\s*€", re.I)
 
 
 def finde_shop(kategorien, titel, text):
@@ -189,10 +197,84 @@ def werte_blog_aus(xml, f, name, jetzt=None):
     return treffer
 
 
+# ---------------------------------------------------------------- Schweiz, umgerechnet in Euro
+
+EZB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+FRANKEN = r"(\d{1,3}(?:['’]\d{3})+|\d+)(?:\.(\d{2}|[-–]))?"
+CH_PREIS = re.compile(r"(?<!Zweitbester )\bPreis:\s*CHF\s*" + FRANKEN, re.I)
+CH_PREIS_TEXT = re.compile(r"(?:Preis von|für)\s*(?:CHF\s*)?" + FRANKEN + r"\s*(?:Franken|CHF)", re.I)
+CH_VERGLEICH = re.compile(r"Zweitbester Preis:\s*CHF\s*" + FRANKEN, re.I)
+_kurs = {"wert": 0.0, "bis": 0.0}
+
+
+def franken(m):
+    if not m:
+        return None
+    rappen = m.group(2) if m.group(2) and m.group(2).isdigit() else "00"
+    return float(re.sub(r"['’]", "", m.group(1)) + "." + rappen)
+
+
+def lese_kurs(xml):
+    """Franken je Euro laut Europäischer Zentralbank."""
+    m = re.search(r"currency=['\"]CHF['\"]\s+rate=['\"]([\d.]+)", xml)
+    if not m or not 0.5 < float(m.group(1)) < 2:
+        raise bot.QuellenFehler("Wechselkurs ist nicht lesbar")
+    return float(m.group(1))
+
+
+def kurs_chf():
+    if time.time() > _kurs["bis"]:
+        _kurs.update(wert=lese_kurs(bot.hole(EZB, wer="Wechselkurs").decode()),
+                     bis=time.time() + 6 * 3600)
+    return _kurs["wert"]
+
+
+def werte_schweiz_aus(xml, f, kurs, jetzt=None):
+    jetzt = jetzt or time.time()
+    try:
+        wurzel = ET.fromstring(xml.strip())
+    except ET.ParseError:
+        raise bot.QuellenFehler("Preispirat: Feed ist nicht lesbar") from None
+    treffer = []
+    for item in wurzel.iter("item"):
+        titel = html.unescape(item.findtext("title") or "").strip()
+        marke = bot.finde_marke(titel, f["marken"])
+        try:
+            zeit = min(jetzt, parsedate_to_datetime(item.findtext("pubDate")).timestamp())
+        except (TypeError, ValueError):
+            continue
+        if not marke or jetzt - zeit > f["max_alter"] * 3600:
+            continue
+        text = (item.findtext("description") or "") + " " + (item.findtext(INHALT) or "")
+        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text)))
+        p = franken(CH_PREIS.search(text) or CH_PREIS_TEXT.search(text))
+        if not p:
+            continue
+        vorher = franken(CH_VERGLEICH.search(text))
+        p, vorher = round(p / kurs, 2), round(vorher / kurs, 2) if vorher else None
+        bild = next((k.get("url") for k in item.iter()
+                     if k.tag == "enclosure" or k.tag.endswith("}thumbnail")), "") or ""
+        shop = re.search(r"\bbei ([^()]{2,40})$", titel)
+        link = (item.findtext("link") or "").strip()
+        treffer.append({
+            "id": "blog:" + link, "quelle": "Preispirat", "titel": titel, "preis": p,
+            "vorher": vorher, "prozent": bot.rabatt(p, vorher) if vorher else None, "link": link,
+            "preisfehler": "preisfehler" in titel.lower(), "vorher_name": "Zweitbester Preis",
+            "marke": marke, "bild": bild if bild.startswith("https://") else "", "zeit": zeit,
+            "alarm": False, "umgerechnet": True, "land": "Schweiz",
+            "haendler": shop.group(1).strip() if shop else finde_shop([], titel, text)})
+    return treffer
+
+
 def feed(name, url, art, f):
+    if art == "schweiz":
+        return werte_schweiz_aus(bot.hole(url, wer=name), f, kurs_chf())
     xml = bot.hole(url, wer=name)
     if art == "blog":
-        return werte_blog_aus(xml, f, name)
+        treffer = werte_blog_aus(xml, f, name.split(" (")[0])
+        for t in treffer:
+            t["land"] = "Österreich" if "(AT)" in name else "Deutschland"
+        return treffer
     treffer = bot.werte_mydealz_aus(xml, f, alle=True, fehlergruppe=url.endswith("/preisfehler"))
     for t in treffer:
         t["bild"] = t["bild"].replace("/re/150x150/", "/re/300x300/")
@@ -201,6 +283,7 @@ def feed(name, url, art, f):
         t["quelle"] = "Preisjäger" if "preisjaeger" in url else "mydealz"
         if "preisjaeger" in url:
             t["id"] = t["id"].replace("mydealz:", "preisjaeger:", 1)
+            t["land"] = "Österreich"
     return treffer
 
 
@@ -402,6 +485,8 @@ def zusammenfassen(deals):
                     and len(w & worte) / min(len(w), len(worte)) >= 0.6):
                 anderer["quelle"] += ", " + d["quelle"]
                 anderer["bild"] = anderer["bild"] or d["bild"]
+                if d.get("land", "Deutschland") == "Deutschland":
+                    anderer["land"] = "Deutschland"  # auch auf einer deutschen Seite gemeldet
                 anderer["preisfehler"] = anderer["preisfehler"] or d["preisfehler"]
                 break
         else:

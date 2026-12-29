@@ -59,7 +59,7 @@ STANDARD = {
                   "PowerColor, XFX, Zotac, Gainward, Palit, INNO3D, PNY, NVIDIA, GeForce, Radeon, "
                   "Ryzen, G.Skill, TeamGroup, Patriot, Lexar, ADATA, Verbatim, Solidigm, KIOXIA, "
                   "Glorious, Keychron, Turtle Beach, Elgato, EIZO, ViewSonic, Medion, Minisforum, "
-                  "Synology, QNAP, UGREEN",
+                  "Synology, QNAP, UGREEN, KOORUI, Titan Army, iBuyPower, Captiva, x-kom",
     },
 }
 
