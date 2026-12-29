@@ -53,7 +53,7 @@ class Radar:
         shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER)
         for k, d in list(self.deals.items()):
             d["kategorie"] = quellen.hardware(d["titel"], d.get("typ", ""))
-            if not d["kategorie"] or (k.startswith("shop:") and not d["link"].startswith(shops)):
+            if not d["kategorie"] or (d["preis"] is None and not d["preisfehler"]) or (k.startswith("shop:") and not d["link"].startswith(shops)):
                 del self.deals[k]
 
     # ------------------------------------------------ Quellen abfragen
@@ -102,7 +102,7 @@ class Radar:
         with self.schloss:
             for t in treffer:
                 t["kategorie"] = quellen.hardware(t["titel"], t.get("typ", ""))
-                if not t["kategorie"]:
+                if not t["kategorie"] or (t["preis"] is None and not t["preisfehler"]):
                     continue
                 anzahl += 1
                 vorher = self.deals.get(t["id"], {})

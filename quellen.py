@@ -47,7 +47,7 @@ HERSTELLER = [
 
 # Reihenfolge zählt: Eine "Gaming-Tastatur für PC" ist eine Tastatur.
 KATEGORIEN = [
-    ("Zubehör", r"docking ?station|enclosure|\bkvm\b|(?:laptop|notebook|monitor)[- ]?(?:stand|ständer|halter|arm)|"
+    ("Zubehör", r"^[^(,]*(?:docking ?station|enclosure|\bkvm\b)|(?:laptop|notebook|monitor)[- ]?(?:stand|ständer|halter|arm)|"
                 r"\b(?:ssd|nvme|m\.2)\b.{0,12}geh(?:ä|ae)use|^[^|+]*webcam"),
     ("Laptops", r"laptop|notebook(?!sbilliger)|macbook|thinkpad|chromebook|msi (?:cyborg|katana|vector|raider)|omen 1[4-8]"),
     ("PCs", r"gaming[- ]pc|mini[- ]?pc|desktop[- ]pc|komplett[- ]?pc|barebone|optiplex"),
