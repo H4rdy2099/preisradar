@@ -1,0 +1,317 @@
+"""Zusätzliche Quellen und der Hardware-Filter für den Preisradar."""
+import base64
+import gzip
+import html
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+
+import preisbot as bot
+
+# (Name, Adresse, Art). Alle sind öffentliche RSS-Feeds.
+FEEDS = [
+    ("mydealz Hardware", "https://www.mydealz.de/rss/gruppe/hardware", "pepper"),
+    ("mydealz Elektronik", "https://www.mydealz.de/rss/gruppe/elektronik", "pepper"),
+    ("mydealz Gaming", "https://www.mydealz.de/rss/gruppe/gaming", "pepper"),
+    ("mydealz Preisfehler", "https://www.mydealz.de/rss/gruppe/preisfehler", "pepper"),
+    ("Preisjäger (AT)", "https://www.preisjaeger.at/rss/gruppe/elektronik", "pepper"),
+    ("MonsterDealz", "https://www.monsterdealz.de/elektronik-computer/feed", "blog"),
+    ("DealDoktor", "https://www.dealdoktor.de/feed/", "blog"),
+    ("Mein-Deal", "https://www.mein-deal.com/feed/", "blog"),
+    ("Sparbote", "https://www.sparbote.de/feed", "blog"),
+    ("Preis-King", "https://www.preis-king.com/feed", "blog"),
+]
+
+# (Shop, Marke, Adresse). Diese Shops veröffentlichen ihre Produktliste als JSON.
+HERSTELLER = [
+    ("HyperX", "HyperX", "https://de.hyperx.com"),
+    ("Keychron", "Keychron", "https://www.keychron.de"),
+    ("Minisforum", "Minisforum", "https://store.minisforum.de"),
+    ("UGREEN", "UGREEN", "https://eu.ugreen.com"),
+    ("Akko", "Akko", "https://akkogear.de"),
+]
+
+# ---------------------------------------------------------------- Nur Hardware
+
+# Reihenfolge zählt: Eine "Gaming-Tastatur für PC" ist eine Tastatur.
+KATEGORIEN = [
+    ("Zubehör", r"docking ?station|\b(?:ssd|nvme|m\.2)\b.{0,12}geh(?:ä|ae)use|^[^|+]*webcam"),
+    ("Laptops", r"laptop|notebook(?!sbilliger)|macbook|thinkpad|chromebook|msi (?:cyborg|katana|vector|raider)|omen 1[4-8]"),
+    ("PCs", r"gaming[- ]pc|mini[- ]?pc|desktop[- ]pc|komplett[- ]?pc|barebone|optiplex"),
+    ("Monitore", r"monitor(?!halter|arm)|ultrawide|odyssey|ultragear"),
+    ("Netzteile", r"pc-netzteil|\bnetzteil(?!.*(?:usb|gan|laptop))|\bpsu\b|80 ?plus|\b\d{3,4} ?w\b.*\batx 3"),
+    ("Gehäuse", r"pc[- ]gehäuse|midi[- ]?tower|tower[- ]gehäuse|\bgehäuse\b"),
+    ("Kühlung", r"wasserkühl|cpu[- ]?kühler|luftkühler|\baio\b|gehäuselüfter|pwm[- ]?lüfter|"
+                r"kraken|coreliquid|liquid freezer|uni fan|wärmeleitpaste|\blüfter"),
+    ("Mainboards", r"mainboard|motherboard|\b[abxzh]\d{3}[em]?\b(?=.*(?:wifi|gaming|plus|aorus|strix|tuf|\bice\b|\bax\b|\bam[45]\b|\blga))"),
+    ("Grafikkarten", r"grafikkarte|geforce|radeon|\brtx ?\d{4}|\brx ?\d{4}|\barc [ab]\d{3}"),
+    ("Prozessoren", r"prozessor|\bcpu\b|\bryzen\b|core ultra|core i[3579]|threadripper"),
+    ("RAM", r"arbeitsspeicher|\bddr[45]\b|\bram[- ]?kit|sodimm|so-dimm"),
+    ("SSDs", r"\bssd\b|\bnvme\b"),
+    ("Tastaturen", r"tastatur|keyboard|keypad"),
+    ("Mäuse", r"\bmaus\b|\bmouse\b|gaming-?maus|funkmaus|mauspad"),
+    ("Headsets", r"headset"),
+    ("Netzwerk", r"router|fritz!?box|repeater|access ?point|netzwerkkarte|\bnas\b|diskstation|"
+                 r"netzwerk[- ]?switch|\d+[- ]port[- ]switch"),
+    ("Zubehör", r"webcam|docking ?station|usb-?c?[- ]hub|capture ?card|stream ?deck|"
+                r"monitor(?:halter|arm)|ssd-gehäuse"),
+]
+# Seagate BarraCuda ist eine HDD, Razer Barracuda ein Headset.
+HDD = re.compile(
+    r"\bhdds?\b|\bexos\b|ironwolf|seagate barracuda|skyhawk|canvio|my passport|my book|"
+    r"wd elements|seagate (?:expansion|backup|one touch)|"
+    r"\bwd (?:red|blue|purple|gold)\b(?!.*(?:ssd|nvme|sn\d{3}))|\b(?:5400|5\.400|7200|7\.200) ?u", re.I)
+AUSSCHLUSS = re.compile(
+    r"/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
+    r"renewed|bis zu \d+ ?[%€]|gewinnspiel|smartphone|iphone|\btablet\b|\bipad\b|fernseher|"
+    r"\btv\b|nintendo|playstation|\bps[45]\b|\bxbox\b(?!.*(?:headset|\bpc\b))|"
+    r"tasche|rucksack|schreibtisch", re.I)
+
+
+def ist_hdd(titel):
+    return bool(HDD.search(titel) or (
+        re.search(r"festplatte", titel, re.I) and not re.search(r"\bssd\b|nvme", titel, re.I)))
+
+
+def hardware(titel, typ=""):
+    """Kategorie oder None, wenn es keine gewünschte Hardware ist."""
+    if ist_hdd(titel) or AUSSCHLUSS.search(titel):
+        return None
+    for text in (titel, typ):
+        for name, muster in KATEGORIEN:
+            if re.search(muster, text, re.I):
+                return name
+    return None
+
+
+# ---------------------------------------------------------------- MonsterDealz, DealDoktor
+
+SHOPS = ["Amazon", "eBay", "Otto", "CHECK24", "MediaMarkt", "Saturn", "Alternate", "Mindfactory",
+         "notebooksbilliger", "Caseking", "Cyberport", "Galaxus", "Proshop", "Coolblue",
+         "Computeruniverse", "Playox", "Digitec", "Kaufland", "Voelkner", "Technikdirekt", "Bürobedarf Thüringen", "Crucial", "Corsair", "Razer", "ASUS", "MSI", "Acer", "LG", "Hofer", "notebook.de", "Gravis", "cw-mobile", "Quelle", "BAUR", "iBOOD", "Tchibo", "NBB", "Netto", "Lidl", "ALDI", "Euronics", "expert", "ALZA",
+         "Joybuy", "AliExpress", "Geekbuying", "tink", "Dell", "Lenovo", "HP", "Samsung",
+         "Logitech", "Medion", "ARLT", "Jacob", "Conrad", "Reichelt", "office-partner"]
+INHALT = "{http://purl.org/rss/1.0/modules/content/}encoded"
+BETRAG = re.compile(bot.ZAHL + r"\s*(?:€|euro\b)", re.I)
+STATT = re.compile(r"\(\s*statt\s+(?:ca\. ?)?" + bot.ZAHL + r"\s*€", re.I)
+
+
+def finde_shop(kategorien, titel, text):
+    for s in SHOPS:
+        if any(k.lower() == s.lower() for k in kategorien):
+            return s
+    for s in SHOPS:
+        if re.search(r"(?:bei|@|\[)\s*" + re.escape(s) + r"\b", titel + " " + text[:600], re.I):
+            return s
+    return "Shop im Deal"
+
+
+def werte_blog_aus(xml, f, name, jetzt=None):
+    jetzt = jetzt or time.time()
+    try:
+        wurzel = ET.fromstring(xml.strip())
+    except ET.ParseError:
+        raise bot.QuellenFehler(f"{name}: Feed ist nicht lesbar") from None
+    treffer = []
+    for item in wurzel.iter("item"):
+        titel = html.unescape(item.findtext("title") or "").strip()
+        marke = bot.finde_marke(titel, f["marken"])
+        if not marke:
+            continue
+        try:
+            zeit = min(jetzt, parsedate_to_datetime(item.findtext("pubDate")).timestamp())
+        except (TypeError, ValueError):
+            continue
+        if jetzt - zeit > f["max_alter"] * 3600:
+            continue
+        inhalt = item.findtext(INHALT) or ""
+        text = re.sub(r"<[^>]+>", " ", item.findtext("description") or "")
+        text = re.sub(r"\s+", " ", html.unescape(text))
+        statt = STATT.search(titel)
+        ohne = STATT.sub(" ", titel)
+        preise = [bot.preis(m.group(1)) for m in BETRAG.finditer(ohne)]
+        p = preise[0] if preise else None
+        m = statt or bot.VERGLEICH.search(text)
+        # Mehrere Preise im Titel: Der Vergleichspreis lässt sich nicht sicher zuordnen.
+        vorher = bot.preis(m.group(1)) if m and len(preise) == 1 else None
+        prozent = bot.rabatt(p, vorher) if p is not None and vorher else None
+        fehler = "preisfehler" in titel.lower() and not re.search(r"kein\w* preisfehler", titel, re.I)
+        bild = re.search(r'<img[^>]+src="(https://[^"]+\.(?:jpe?g|png|webp)[^"]*)"', inhalt, re.I)
+        link = (item.findtext("link") or "").strip()
+        treffer.append({
+            "id": "blog:" + link, "quelle": name, "titel": titel, "preis": p, "vorher": vorher,
+            "prozent": prozent, "link": link, "preisfehler": fehler,
+            "vorher_name": "Vergleichspreis", "marke": marke,
+            "bild": html.unescape(bild.group(1)) if bild else "", "zeit": zeit, "alarm": False,
+            "haendler": finde_shop([k.text or "" for k in item.findall("category")], titel, text)})
+    return treffer
+
+
+def feed(name, url, art, f):
+    xml = bot.hole(url, wer=name)
+    if art == "blog":
+        return werte_blog_aus(xml, f, name)
+    treffer = bot.werte_mydealz_aus(xml, f, alle=True, fehlergruppe=url.endswith("/preisfehler"))
+    for t in treffer:
+        t["quelle"] = "Preisjäger" if "preisjaeger" in url else "mydealz"
+        if "preisjaeger" in url:
+            t["id"] = t["id"].replace("mydealz:", "preisjaeger:", 1)
+    return treffer
+
+
+# ---------------------------------------------------------------- Hersteller-Shops
+
+def werte_shop_aus(daten, shop, marke, basis, jetzt=None):
+    jetzt = jetzt or time.time()
+    treffer = []
+    for produkt in daten.get("products") or []:
+        bestes = None
+        for v in produkt.get("variants") or []:
+            try:
+                p, alt = float(v["price"]), float(v.get("compare_at_price") or 0)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if v.get("available") and p >= 10 and alt > p:
+                if bestes is None or bot.rabatt(p, alt) > bot.rabatt(*bestes):
+                    bestes = (p, alt)
+        if not bestes or bot.rabatt(*bestes) < 10:
+            continue
+        bilder = produkt.get("images") or [{}]
+        treffer.append({
+            "id": f"shop:{shop}:{produkt['handle']}", "quelle": shop, "haendler": shop + " Shop",
+            "titel": produkt["title"], "typ": produkt.get("product_type") or "", "marke": marke,
+            "preis": bestes[0], "vorher": bestes[1], "prozent": bot.rabatt(*bestes),
+            "link": f"{basis}/products/{urllib.parse.quote(produkt['handle'])}",
+            "bild": bilder[0].get("src", ""), "preisfehler": False, "alarm": False,
+            "unsicher": True, "live": True, "zeit": jetzt,
+            "vorher_name": "Früherer Preis laut Shop"})
+    return treffer
+
+
+def hersteller(shop, marke, basis):
+    anfrage = urllib.request.Request(
+        basis + "/products.json?limit=250&country=DE",
+        headers={"User-Agent": "Preisradar/3 (privat)", "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=60) as a:
+            roh = a.read()
+            if a.headers.get("Content-Encoding") == "gzip":
+                roh = gzip.decompress(roh)
+        return werte_shop_aus(json.loads(roh), shop, marke, basis)
+    except urllib.error.HTTPError as e:
+        raise bot.QuellenFehler(f"{shop} antwortet mit Fehler {e.code}") from None
+    except (OSError, ValueError):
+        raise bot.QuellenFehler(f"{shop} ist nicht erreichbar") from None
+
+
+# ---------------------------------------------------------------- eBay (offizielle Schnittstelle)
+
+EBAY = "https://api.ebay.com"
+EBAY_SUCHEN = ["Grafikkarte", "Prozessor CPU", "Mainboard", "Arbeitsspeicher DDR5", "NVMe SSD",
+               "PC Netzteil", "Gaming Monitor", "Gaming Maus", "Gaming Tastatur", "Gaming Headset"]
+_ebay_token = {"wert": "", "bis": 0, "fuer": ""}
+
+
+def _ebay_json(anfrage):
+    try:
+        with urllib.request.urlopen(anfrage, timeout=30) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        hinweis = ". Bitte Client-ID und Secret prüfen" if e.code in (400, 401) else ""
+        raise bot.QuellenFehler(f"eBay antwortet mit Fehler {e.code}{hinweis}") from None
+    except (OSError, ValueError):
+        raise bot.QuellenFehler("eBay ist nicht erreichbar") from None
+
+
+def ebay_token(kennung, geheim):
+    if _ebay_token["fuer"] != kennung + geheim or time.time() > _ebay_token["bis"]:
+        zugang = base64.b64encode(f"{kennung}:{geheim}".encode()).decode()
+        a = _ebay_json(urllib.request.Request(
+            EBAY + "/identity/v1/oauth2/token",
+            urllib.parse.urlencode({"grant_type": "client_credentials",
+                                    "scope": EBAY + "/oauth/api_scope"}).encode(),
+            {"Authorization": "Basic " + zugang,
+             "Content-Type": "application/x-www-form-urlencoded"}))
+        _ebay_token.update(wert=a["access_token"], bis=time.time() + int(a["expires_in"]) - 300,
+                           fuer=kennung + geheim)
+    return _ebay_token["wert"]
+
+
+def werte_ebay_aus(antwort, f, jetzt=None):
+    jetzt = jetzt or time.time()
+    treffer = []
+    for a in antwort.get("itemSummaries") or []:
+        try:
+            titel, p = a["title"], float(a["price"]["value"])
+            vorher = float(a["marketingPrice"]["originalPrice"]["value"])
+            verkaeufer = a["seller"]
+            gut = (float(verkaeufer["feedbackPercentage"]) >= 98
+                   and int(verkaeufer["feedbackScore"]) >= 500)
+        except (KeyError, TypeError, ValueError):
+            continue
+        marke = bot.finde_marke(titel, f["marken"])
+        prozent = bot.rabatt(p, vorher)
+        if (a["price"].get("currency") != "EUR" or not gut or not marke or prozent < 15
+                or verkaeufer.get("sellerAccountType") == "INDIVIDUAL"):
+            continue
+        treffer.append({
+            "id": "ebay:" + a["itemId"], "quelle": "eBay", "titel": titel, "preis": p,
+            "vorher": vorher, "prozent": prozent, "link": a["itemWebUrl"], "preisfehler": False,
+            "vorher_name": "Früherer Preis laut Verkäufer", "marke": marke,
+            "bild": (a.get("image") or {}).get("imageUrl", ""), "zeit": jetzt, "alarm": False,
+            # Streichpreise setzt der Verkäufer selbst, darum lösen sie keinen Alarm aus.
+            "unsicher": True, "live": True, "haendler": "eBay"})
+    return treffer
+
+
+def ebay(kennung, geheim, f):
+    kopf = {"Authorization": "Bearer " + ebay_token(kennung, geheim),
+            "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE"}
+    treffer = {}
+    for wort in EBAY_SUCHEN:
+        url = EBAY + "/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode({
+            "q": wort, "limit": 200,
+            "filter": "price:[15..],priceCurrency:EUR,conditions:{NEW},"
+                      "buyingOptions:{FIXED_PRICE},deliveryCountry:DE"})
+        for t in werte_ebay_aus(_ebay_json(urllib.request.Request(url, headers=kopf)), f):
+            treffer[t["id"]] = t
+    return list(treffer.values())
+
+
+# ---------------------------------------------------------------- Doppelte zusammenfassen
+
+FUELL = {"für", "mit", "bei", "und", "inkl", "versand", "prime", "amazon", "ebay", "statt", "der",
+         "die", "das", "im", "von", "zum", "eur", "euro", "gaming", "pc"}
+
+
+def _worte(d):
+    t = BETRAG.sub(" ", d["titel"].lower())
+    return {w for w in re.findall(r"[a-z0-9äöüß]+", t) if w not in FUELL and len(w) > 1}
+
+
+def zusammenfassen(deals):
+    """Derselbe Deal aus mehreren Quellen erscheint nur einmal."""
+    gruppen, ergebnis = {}, []
+    for d in sorted(deals, key=lambda d: (d["vorher"] is None, -d["zeit"])):
+        w = _worte(d)
+        for anderer, worte in gruppen.get((d["marke"].lower(), d["preis"]), []) if d["preis"] else []:
+            gleicher_shop = (d["haendler"].lower() == anderer["haendler"].lower()
+                             or "Shop im Deal" in (d["haendler"], anderer["haendler"]))
+            # Zwei Einträge derselben Quelle sind verschiedene Produkte.
+            neue_quelle = d["quelle"] not in anderer["quelle"].split(", ")
+            if (neue_quelle and gleicher_shop and w and worte
+                    and len(w & worte) / min(len(w), len(worte)) >= 0.6):
+                anderer["quelle"] += ", " + d["quelle"]
+                anderer["bild"] = anderer["bild"] or d["bild"]
+                anderer["preisfehler"] = anderer["preisfehler"] or d["preisfehler"]
+                break
+        else:
+            d = dict(d)
+            ergebnis.append(d)
+            gruppen.setdefault((d["marke"].lower(), d["preis"]), []).append((d, w))
+    return ergebnis
