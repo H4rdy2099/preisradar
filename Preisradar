@@ -1,0 +1,41 @@
+name: Preisradar aktualisieren
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: preisradar
+  cancel-in-progress: false
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: deals.json
+          key: deals-${{ github.run_id }}
+          restore-keys: deals-
+      - run: python webseite.py
+        env:
+          KEEPA_KEY: ${{ secrets.KEEPA_KEY }}
+          EBAY_ID: ${{ secrets.EBAY_ID }}
+          EBAY_SECRET: ${{ secrets.EBAY_SECRET }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: oeffentlich
+      - id: pages
+        uses: actions/deploy-pages@v4
