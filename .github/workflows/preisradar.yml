@@ -1,7 +1,7 @@
 name: Preisradar aktualisieren
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -42,5 +42,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: oeffentlich
+      # GitHub findet die hochgeladene Datei manchmal erst nach ein paar Sekunden.
+      - run: sleep 5
       - id: pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 20
+      - if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v4
