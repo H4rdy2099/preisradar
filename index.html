@@ -72,7 +72,7 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
 <div class="top"><div class="in"><nav><div class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M8 9l7 8 4-4 6 10" fill="none" stroke="#1f3bff" stroke-width="3.5"/></svg>Preisradar</div>
-<button id="bell">Alarm erstellen</button><button id="open" hidden>Einstellungen</button><button id="now" class="main" hidden>Jetzt prüfen</button></nav>
+<button id="bell" hidden>Alarm erstellen</button><button id="open" hidden>Einstellungen</button><button id="now" class="main" hidden>Jetzt prüfen</button></nav>
 <div class="hero"><div><h1>PC-Hardware, wenn sie günstig ist</h1><p class="lead" id="lead">Angebote aus Shops und Deal-Seiten, automatisch gesammelt.</p><div class="live" role="status"><span class="dot" id="dot"></span><span id="live">Lädt …</span></div></div>
 <div class="best" id="best"><h2>Deals werden geladen</h2></div></div></div></div>
 <main class="in"><div class="panel"><div class="tools"><input type="search" id="q" placeholder="Zum Beispiel RTX 5070 oder Logitech" aria-label="Produkt oder Marke suchen">
@@ -108,6 +108,8 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 <label class="ck" id="s_al"><input type="checkbox" id="s_a">Mit Windows starten (läuft dann unsichtbar im Hintergrund)</label>
 <p id="err" role="alert"></p><div class="end"><button class="main">Speichern</button><button type="button" id="close">Abbrechen</button><button type="button" id="quit" style="margin-left:auto">Programm beenden</button></div></form></dialog>
 <script>{
+// Alarm-Funktion (Knöpfe, Fenster, Browser-Meldungen, Mail). Zum Einschalten auf true setzen.
+const ALARME=false;
 const LOCAL=['localhost','127.0.0.1'].includes(location.hostname),SRC=LOCAL?'/api/stand':'stand.json',PAGE=24;
 const $=i=>document.getElementById(i);let S=null,cat='',shop='',land='',alm=[],seen=null,sig='',off=false,ended=false,show=PAGE,fav=new Set();
 try{alm=JSON.parse(localStorage.getItem('alarme'))||[]}catch{}
@@ -137,7 +139,7 @@ function card(d){const c=el('article'),u=safe(d.link),i=safe(d.bild),p=el('div',
  const pr=el('div','price');pr.append(el('b','',d.preis!=null?eur(d.preis):'Preis offen'));if(d.vorher)pr.append(el('span','small soft',(d.unsicher?'laut Shop statt ':'statt ')+eur(d.vorher)));if(d.prozent>0)pr.append(el('span','pc',`−${d.prozent} %`));
  const k=encodeURIComponent(d.titel.replace(/\(.*?\)|\[.*?\]|(für|ab|statt)?\s*[\d.,]+\s*€.*$/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,7).join(' ')),v=el('details','small'),w=el('div');v.append(el('summary','','Preise vergleichen'),w);
  for(const[n,x]of WO)w.append(link(wo(n,x,decodeURIComponent(k)),n));
- b.append(el('div','small soft',`${d.haendler}${d.land&&d.land!=='Deutschland'?' · '+d.land:''} · ${d.live?'jetzt im Shop':ago(d.zeit)+(d.geprueft?', aktiv geprüft '+ago(d.geprueft):'')}`),el('h3','',d.titel),pr);if(u){b.append(link(u,'Zum Deal','go'));const x=el('div','act'),a=el('button','','Alarm bei Angebot');a.type='button';a.onclick=()=>alarm(MG.concat(MC).filter(n=>hits(n,d)).pop()||(d.marke+' '+d.kategorie));x.append(a);b.append(x)}
+ b.append(el('div','small soft',`${d.haendler}${d.land&&d.land!=='Deutschland'?' · '+d.land:''} · ${d.live?'jetzt im Shop':ago(d.zeit)+(d.geprueft?', aktiv geprüft '+ago(d.geprueft):'')}`),el('h3','',d.titel),pr);if(u){b.append(link(u,'Zum Deal','go'));const x=el('div','act'),a=el('button','','Alarm bei Angebot');a.type='button';a.onclick=()=>alarm(MG.concat(MC).filter(n=>hits(n,d)).pop()||(d.marke+' '+d.kategorie));x.append(a);if(ALARME)b.append(x)}
  b.append(v);if(!d.live)b.append(el('div','small soft','Gefunden über '+d.quelle+(d.umgerechnet?'. Aus Franken umgerechnet, ohne Zoll und Versand.':'')));c.append(p,b);return c}
 function best(){const d=[...S.deals].sort(rank)[0],b=$('best');b.classList.toggle('al',!!d?.alarm);
  if(!d){b.replaceChildren(el('span','pill','Radar ist an'),el('h2','','Noch kein passender Deal'),el('p','','Neue Treffer erscheinen hier von selbst.'));return}
@@ -166,7 +168,7 @@ async function load(){if(ended)return;try{const r=await fetch(SRC,{cache:'no-sto
   const bad=S.quellen.filter(q=>!q.ok);$('warn').hidden=!S.quellen.length||bad.length<S.quellen.length;$('warn').textContent='Gerade ist keine Quelle erreichbar. Prüfe deine Internetverbindung.';
   $('src').replaceChildren(...S.quellen.map(q=>{const s=el('span');s.title=q.text;s.append(el('i','dot '+(q.ok?'ok':'bad')),`${q.name}: ${q.ok?q.anzahl:'nicht erreichbar'}`);return s}));
   const n=JSON.stringify(S.deals.map(d=>[d.id,d.preis,d.alarm,d.quelle]));const busy=$('grid').contains(document.activeElement)||$('cats').contains(document.activeElement);
-  if(n!==sig&&(!busy||!sig)){sig=n;draw()}notify();check()}catch{off=true}live()}
+  if(n!==sig&&(!busy||!sig)){sig=n;draw()}if(ALARME){notify();check()}}catch{off=true}live()}
 $('q').oninput=$('min').oninput=$('sort').onchange=()=>{show=PAGE;if(S)draw()};$('land').onchange=()=>{land=$('land').value;show=PAGE;draw()};
 $('shop').onchange=()=>{shop=$('shop').value;show=PAGE;draw()};$('more').onclick=()=>{show+=PAGE;draw()};
 // Adresse des Google-Skripts für Mail-Alarme. Leer: nur Meldungen im Browser.
@@ -180,7 +182,7 @@ function alarm(q){$('a_q').value=q||$('q').value.trim();$('a_i').textContent='';
 function check(){let n=[],q='';for(const a of alm){const f=found(a).filter(d=>!a.seen.includes(d.id));if(!f.length)continue;n.push(...f);q=a.q;a.seen=[...a.seen,...f.map(d=>d.id)].slice(-400);
   if('Notification'in window&&Notification.permission==='granted')try{const x=new Notification(`Alarm: ${a.q}`,{body:f.slice(0,3).map(d=>`${d.titel.slice(0,60)}${d.preis!=null?', '+eur(d.preis):''}`).join('\n'),tag:'alarm-'+a.q});x.onclick=()=>{window.focus();x.close()}}catch{}}
  if(n.length){store();$('hit').hidden=false;$('hit').textContent=n.length===1?`Neuer Treffer für deinen Alarm „${q}“: ansehen`:`${n.length} neue Treffer für deine Alarme: ansehen`;$('hit').onclick=()=>{$('q').value=q.toLowerCase()==='preisfehler'?'':q;cat=q.toLowerCase()==='preisfehler'?'!':'';shop=land=$('land').value='';$('hit').hidden=true;draw()}}}
-$('bell').onclick=()=>alarm();$('a_x').onclick=()=>$('ald').close();
+$('bell').hidden=!ALARME;$('bell').onclick=()=>alarm();$('a_x').onclick=()=>$('ald').close();
 $('a_n').onclick=async()=>{if(!$('a_q').reportValidity()||!S)return;const a={q:$('a_q').value.trim(),seen:[]};let p='denied';if('Notification'in window)p=await Notification.requestPermission();
  a.seen=found(a).map(d=>d.id);alm=alm.filter(x=>x.q.toLowerCase()!==a.q.toLowerCase()).concat(a);store();mine();$('a_i').textContent=(a.seen.length?`Gespeichert. ${a.seen.length===1?'Ein passendes Angebot gibt':a.seen.length+' passende Angebote gibt'} es schon.`:'Gespeichert.')+(p==='granted'?' Du bekommst eine Meldung, solange diese Seite offen ist.':' Dein Browser blockiert Meldungen. Neue Treffer siehst du oben auf der Seite.')};
 $('af').onsubmit=async e=>{e.preventDefault();if(!ALARM_URL)return $('a_n').click();const i=$('a_i');
