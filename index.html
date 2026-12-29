@@ -39,6 +39,8 @@ footer .dot.ok{background:var(--ok)}
 .cats{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 6px;margin:-3px;scrollbar-width:thin}
 .cats button{flex:none;display:flex;align-items:center;gap:9px;font-weight:550;background:var(--bg)}
 .cats b{font-weight:550;opacity:.65}.cats [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.mod{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px 24px;border-top:1px solid var(--line);padding-top:14px}.mod h3{font-size:15px;margin-bottom:8px}.mod p{display:flex;flex-wrap:wrap;gap:6px}.mod button{min-height:38px;border-radius:19px;padding:0 13px;font-size:14px;font-weight:550;background:var(--bg)}.mod [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ext{background:var(--tint);border-radius:16px;padding:14px 16px}.ext div{display:flex;flex-wrap:wrap;gap:0 18px}.ext a{line-height:38px;font-weight:600;color:var(--link)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 20px;margin:32px 0 16px}.head h2{font-size:28px;font-weight:700;letter-spacing:-.015em}
 /* Karten */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px}
@@ -74,11 +76,13 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 <select id="shop" aria-label="Shop"><option value="">Alle Shops</option></select>
 <select id="sort" aria-label="Sortieren"><option value="top">Beste zuerst</option><option value="neu">Neueste zuerst</option><option value="preis">Günstigste zuerst</option></select>
 <label>Rabatt ab <input type="range" id="min" min="0" max="70" step="5" value="0"><output id="minv">0 %</output></label></div>
-<div class="cats" id="cats"></div></div>
+<div class="cats" id="cats"></div>
+<div class="mod"><div><h3>Grafikkarten</h3><p id="mg"></p></div><div><h3>Prozessoren</h3><p id="mc"></p></div></div>
+<div class="ext" id="ext" hidden></div></div>
 <div class="warn" id="warn" style="border-radius:14px;margin-top:16px;padding-inline:16px" hidden></div>
 <div class="head"><h2 id="ttl">Alle Deals</h2><span class="soft" id="cnt"></span></div>
 <div class="grid" id="grid"></div><button id="more" hidden>Mehr anzeigen</button></main>
-<footer><div class="in"><h2>Quellen</h2><div id="src"></div><p class="small soft">Nur neue PC-Hardware, keine HDDs. Preise können sich ändern oder abgelaufen sein. Rabatte „laut Shop“ beruhen auf dem alten Preis, den der Shop selbst angibt. Es gilt immer der Preis im verlinkten Shop.</p></div></footer>
+<footer><div class="in"><h2>Quellen</h2><div id="src"></div><p class="small soft">Nur neue PC-Hardware, keine HDDs. Grafikkarten ab RTX 4070 oder vergleichbar, Prozessoren ab Ryzen 9000 und Core Ultra 200. Beide bleiben 14 Tage sichtbar, andere Deals 24 Stunden. Preise können sich ändern oder abgelaufen sein. Rabatte „laut Shop“ beruhen auf dem alten Preis, den der Shop selbst angibt. Es gilt immer der Preis im verlinkten Shop.</p></div></footer>
 <dialog id="dlg" aria-labelledby="dt"><form id="form"><h2 id="dt">Einstellungen</h2>
 <div class="two"><label>Alarm ab Rabatt (%)<input id="s_r" type="number" min="10" max="95" required></label><label>Prüfen alle (Minuten)<input id="s_i" type="number" min="2" max="120" step="0.5" required></label></div>
 <label>Deals zeigen der letzten (Stunden)<input id="s_h" type="number" min="1" max="168" required></label>
@@ -94,6 +98,9 @@ const LOCAL=['localhost','127.0.0.1'].includes(location.hostname),SRC=LOCAL?'/ap
 const $=i=>document.getElementById(i);let S=null,cat='',shop='',seen=null,sig='',off=false,ended=false,show=PAGE,fav=new Set();
 try{fav=new Set(JSON.parse(localStorage.getItem('fav'))||[])}catch{}
 const I={'Grafikkarten':'M3 7h17v9H3zM3 4v16M8 16v2h7v-2M10 11.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0','Prozessoren':'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4','Mainboards':'M4 3h16v18H4zM7 6h6v6H7zM16 6v7M18 6v7M7 16h9M7 18h5','RAM':'M2 8h20v8H2zM5 11v2M9 11v2M13 11v2M17 11v2M5 16v2M10 16v2M15 16v2M19 16v2','SSDs':'M3 8h18v8H3zM6 11h4v2H6zM13 11h3v2h-3zM21 11h-2','Netzteile':'M3 6h18v12H3zM6 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 10v4M18 10v4','Gehäuse':'M6 3h12v18H6zM9 7h6M9 10h6M12 16h.01','Kühlung':'M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c0-6 6-6 5-2M14 12c6 0 6 6 2 5M12 14c0 6-6 6-5 2M10 12c-6 0-6-6-2-5','Monitore':'M3 4h18v12H3zM12 16v4M8 20h8','Mäuse':'M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 7v3','Tastaturen':'M2 7h20v10H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10','Headsets':'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4zM17 14h3v5h-3zM20 19c0 2-3 2-6 2','Laptops':'M5 5h14v10H5zM2 19h20l-2-4H4z','PCs':'M4 3h8v18H4zM7 7h2M15 8h6v8h-6M18 16v3','Netzwerk':'M3 13h18v6H3zM7 16h.01M11 16h.01M8 9a6 6 0 0 1 8 0M5 6a10 10 0 0 1 14 0','Zubehör':'M7 3v5M17 3v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3','':'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','!':'M12 3l10 18H2zM12 10v5M12 18h.01','*':'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.500a4.500 4.500 0 0 1 8 2.500c0 6-8 11-8 11z'};
+const WO=[['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='],['Geizhals','https://geizhals.de/?fs='],['Amazon','https://www.amazon.de/s?k='],['eBay','https://www.ebay.de/sch/i.html?_nkw='],['Alternate','https://www.alternate.de/listing.xhtml?q='],['Mindfactory','https://www.mindfactory.de/search_result.php?search_query='],['MediaMarkt','https://www.mediamarkt.de/de/search.html?query='],['Galaxus','https://www.galaxus.de/search?q='],['Otto','https://www.otto.de/suche/']];
+const wo=(n,x,t)=>x+(n==='Otto'?encodeURIComponent(t.toLowerCase().replace(/[^a-z0-9äöüß]+/g,'-'))+'/':encodeURIComponent(t));
+const MG=['RTX 4070','RTX 5070','RTX 5070 Ti','RTX 5080','RTX 5090','RX 7800 XT','RX 9070','RX 9070 XT'],MC=['Ryzen 5 9600X','Ryzen 7 9700X','Ryzen 7 9800X3D','Ryzen 7 9850X3D','Ryzen 9 9950X3D','Core Ultra 5 250K','Core Ultra 7 270K'];
 const NS='http://www.w3.org/2000/svg';
 const icon=k=>{const s=document.createElementNS(NS,'svg'),p=document.createElementNS(NS,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');p.setAttribute('d',I[k]||I['Zubehör']);s.append(p);return s};
 const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
@@ -114,8 +121,8 @@ function card(d){const c=el('article'),u=safe(d.link),i=safe(d.bild),p=el('div',
  const f=el('button','fav');f.append(icon('*'));f.setAttribute('aria-label','Merken');f.setAttribute('aria-pressed',fav.has(d.id));f.onclick=()=>{fav.has(d.id)?fav.delete(d.id):fav.add(d.id);f.setAttribute('aria-pressed',fav.has(d.id));try{localStorage.setItem('fav',JSON.stringify([...fav]))}catch{}cats()};p.append(f);
  const pr=el('div','price');pr.append(el('b','',d.preis!=null?eur(d.preis):'Preis offen'));if(d.vorher)pr.append(el('span','small soft',(d.unsicher?'laut Shop statt ':'statt ')+eur(d.vorher)));if(d.prozent>0)pr.append(el('span','pc',`−${d.prozent} %`));
  const k=encodeURIComponent(d.titel.replace(/\(.*?\)|\[.*?\]|(für|ab|statt)?\s*[\d.,]+\s*€.*$/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,7).join(' ')),v=el('details','small'),w=el('div');v.append(el('summary','','Preise vergleichen'),w);
- for(const[n,x]of[['idealo','https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q='],['Geizhals','https://geizhals.de/?fs='],['Amazon','https://www.amazon.de/s?k='],['eBay','https://www.ebay.de/sch/i.html?_nkw='],['Otto','https://www.otto.de/suche/'],['Alternate','https://www.alternate.de/listing.xhtml?q=']])w.append(link(x+k,n));
- b.append(el('div','small soft',`${d.haendler} · ${d.live?'jetzt im Shop':ago(d.zeit)}`),el('h3','',d.titel),pr);if(u)b.append(link(u,'Zum Deal','go'));
+ for(const[n,x]of WO)w.append(link(wo(n,x,decodeURIComponent(k)),n));
+ b.append(el('div','small soft',`${d.haendler} · ${d.live?'jetzt im Shop':ago(d.zeit)+(NOW()-d.zeit>172800?', Preis bitte prüfen':'')}`),el('h3','',d.titel),pr);if(u)b.append(link(u,'Zum Deal','go'));
  b.append(v);if(!d.live)b.append(el('div','small soft','Gefunden über '+d.quelle));c.append(p,b);return c}
 function best(){const d=[...S.deals].sort(rank)[0],b=$('best');b.classList.toggle('al',!!d?.alarm);
  if(!d){b.replaceChildren(el('span','pill','Radar ist an'),el('h2','','Noch kein passender Deal'),el('p','','Neue Treffer erscheinen hier von selbst.'));return}
@@ -125,7 +132,7 @@ function best(){const d=[...S.deals].sort(rank)[0],b=$('best');b.classList.toggl
 const has=(d,c)=>!c||(c==='!'?d.alarm:c==='*'?fav.has(d.id):d.kategorie===c);
 function cats(){const D=S.deals,K=[...new Set(D.map(d=>d.kategorie))].sort((a,b)=>a.localeCompare(b,'de')),x=$('cats').scrollLeft;if(cat&&!'!*'.includes(cat)&&!K.includes(cat))cat='';
  $('cats').replaceChildren(...[['','Alle'],['!','Preisfehler'],['*','Gemerkt'],...K.map(k=>[k,k])].map(([v,n])=>{const b=el('button');b.append(icon(v),n,el('b','',D.filter(d=>has(d,v)).length));b.setAttribute('aria-pressed',v===cat);b.onclick=()=>{cat=v;show=PAGE;draw();$('cats').querySelector('[aria-pressed=true]').focus({preventScroll:true})};return b}));$('cats').scrollLeft=x}
-function draw(){const D=S.deals,al=D.filter(d=>d.alarm).length;document.title=(al?`(${al}) `:'')+'Preisradar';best();cats();
+function draw(){marks();const D=S.deals,al=D.filter(d=>d.alarm).length;document.title=(al?`(${al}) `:'')+'Preisradar';best();cats();
  const H=[...new Set(D.map(d=>d.haendler))].sort((a,b)=>a.localeCompare(b,'de'));if(!H.includes(shop))shop='';$('shop').replaceChildren(new Option(`Alle Shops (${H.length})`,''),...H.map(x=>new Option(x,x)));$('shop').value=shop;
  if(D.length)$('lead').textContent=`${D.length} ${D.length===1?'Angebot':'Angebote'} aus ${H.length} ${H.length===1?'Shop':'Shops'}, automatisch gesammelt.`;
  const q=$('q').value.trim().toLowerCase().split(/\s+/),s=$('sort').value,m=+$('min').value;$('minv').textContent=m+' %';
@@ -133,6 +140,9 @@ function draw(){const D=S.deals,al=D.filter(d=>d.alarm).length;document.title=(a
  $('ttl').textContent=cat==='!'?'Mögliche Preisfehler':cat==='*'?'Gemerkte Deals':cat||'Alle Deals';$('cnt').textContent=R.length===1?'1 Treffer':R.length+' Treffer';
  $('grid').replaceChildren(...R.slice(0,show).map(card));$('more').hidden=R.length<=show;
  if(!R.length)$('grid').append(el('div','empty',cat==='*'&&!fav.size?'Tippe bei einem Deal auf das Herz, um ihn zu merken.':D.length?'Kein Deal passt zu dieser Auswahl.':'Sobald ein passendes Angebot auftaucht, steht es hier.'))}
+function models(){for(const[i,L]of[['mg',MG],['mc',MC]])$(i).replaceChildren(...L.map(m=>{const b=el('button','',m);b.onclick=()=>{$('q').value=$('q').value===m?'':m;cat='';shop='';show=PAGE;if(S)draw()};return b}));marks()}
+function marks(){const v=$('q').value.trim();for(const b of document.querySelectorAll('.mod button'))b.setAttribute('aria-pressed',b.textContent===v);
+ $('ext').hidden=v.length<3;if(v.length>2){const w=el('div');for(const[n,x]of WO)w.append(link(wo(n,x,v),n));$('ext').replaceChildren(el('strong','',`Alle Angebote für „${v}“ ansehen bei`),w)}}
 function notify(){const now=S.deals.filter(d=>d.alarm);
  if(seen&&'Notification'in window&&Notification.permission==='granted')for(const d of now.filter(d=>!seen.has(d.id)).slice(0,3))try{const n=new Notification('Möglicher Preisfehler',{body:`${d.titel.slice(0,90)}${d.preis!=null?'\n'+eur(d.preis):''}`,tag:d.id});n.onclick=()=>{const u=safe(d.link);if(u)window.open(u,'_blank','noopener');n.close()}}catch{}
  if(S.quellen.length&&!S.prueft||seen)seen=new Set([...(seen||[]),...now.map(d=>d.id)])}
@@ -151,5 +161,5 @@ if(LOCAL){$('now').hidden=$('open').hidden=false;
  $('form').onsubmit=async v=>{v.preventDefault();const d={min_rabatt:$('s_r').value,intervall:$('s_i').value,stunden:$('s_h').value,marken:$('s_m').value,keepa_key:$('s_k').value,keepa_loeschen:$('s_kd').checked,ebay_id:$('s_ei').value,ebay_geheim:$('s_es').value,ebay_loeschen:$('s_ed').checked};if(!$('s_al').hidden)d.autostart=$('s_a').checked;
   try{const r=await post('/api/einstellungen',d);if(!r.ok)throw Error((await r.json()).fehler);$('dlg').close();setTimeout(load,400)}catch(x){$('err').textContent=x instanceof TypeError?'Das Programm läuft nicht.':x.message}};
  $('quit').onclick=async()=>{try{await post('/api/beenden')}catch{}ended=true;$('dlg').close();$('dot').className='dot';$('live').textContent='Programm beendet'}}
-load();setInterval(load,LOCAL?10000:120000);setInterval(live,15000);
+models();load();setInterval(load,LOCAL?10000:120000);setInterval(live,15000);
 }</script></body></html>

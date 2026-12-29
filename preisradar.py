@@ -23,7 +23,9 @@ PORT = 8765
 ADRESSE = f"http://localhost:{PORT}"
 SEITE = bot.ORDNER / "index.html"
 SPEICHER = bot.ORDNER / "deals.json"
-TAGE = 7
+TAGE = 14
+# Gute Deals dafür sind selten, darum bleiben sie länger sichtbar.
+LANGE_SICHTBAR = {"Grafikkarten", "Prozessoren"}
 
 VERSION = 3
 EBAY_TAKT = 15 * 60  # Sekunden, bleibt weit unter dem Tageslimit von eBay
@@ -158,8 +160,11 @@ class Radar:
             deals = [d for d in self.deals.values()
                      if (d.get("live") or d["marke"].lower() in marken)
                      # Shop-Angebote verschwinden, sobald der Shop sie nicht mehr liefert.
-                     and jetzt - d["zeit"] <= (LIVE_GUELTIG if d.get("live") else stunden * 3600)]
-            deals = [dict(d, alarm=self.alarm(d, f)) for d in quellen.zusammenfassen(deals)]
+                     and jetzt - d["zeit"] <= (LIVE_GUELTIG if d.get("live") else TAGE * 86400
+                                          if d["kategorie"] in LANGE_SICHTBAR else stunden * 3600)]
+            # Alarm nur, solange der Deal frisch ist.
+            deals = [dict(d, alarm=self.alarm(d, f) and jetzt - d["zeit"] <= stunden * 3600)
+                     for d in quellen.zusammenfassen(deals)]
             return {
                 "version": VERSION, "jetzt": jetzt, "prueft": self.prueft, "deals": deals,
                 "quellen": [dict(q, name=n) for n, q in self.quellen.items()],
@@ -178,7 +183,7 @@ class Radar:
             takt = float(neu["intervall"])
             stunden = float(neu["stunden"])
             marken = [m.strip() for m in re.sub(r"[\r\n]+", ",", str(neu["marken"])).split(",") if m.strip()]
-            if not 10 <= rabatt <= 95 or not 2 <= takt <= 120 or not 1 <= stunden <= TAGE * 24 or not marken:
+            if not 10 <= rabatt <= 95 or not 2 <= takt <= 120 or not 1 <= stunden <= 168 or not marken:
                 raise ValueError
             keepa, ebay_id, ebay_geheim = (
                 str(neu.get(k) or "").strip() for k in ("keepa_key", "ebay_id", "ebay_geheim"))

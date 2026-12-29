@@ -19,11 +19,17 @@ FEEDS = [
     ("mydealz SSD", "https://www.mydealz.de/rss/gruppe/ssd", "pepper"),
     ("mydealz Monitore", "https://www.mydealz.de/rss/gruppe/monitor", "pepper"),
     ("mydealz Grafikkarten", "https://www.mydealz.de/rss/gruppe/grafikkarten", "pepper"),
+    ("mydealz RTX 5070", "https://www.mydealz.de/rss/gruppe/rtx-5070", "pepper"),
+    ("mydealz RTX 5080", "https://www.mydealz.de/rss/gruppe/rtx-5080", "pepper"),
+    ("mydealz RX 9070 XT", "https://www.mydealz.de/rss/gruppe/rx-9070-xt", "pepper"),
+    ("mydealz Prozessoren", "https://www.mydealz.de/rss/gruppe/prozessoren", "pepper"),
+    ("mydealz AMD Ryzen", "https://www.mydealz.de/rss/gruppe/amd-ryzen", "pepper"),
     ("mydealz Laptops", "https://www.mydealz.de/rss/gruppe/laptop", "pepper"),
     ("mydealz Elektronik", "https://www.mydealz.de/rss/gruppe/elektronik", "pepper"),
     ("mydealz Gaming", "https://www.mydealz.de/rss/gruppe/gaming", "pepper"),
     ("mydealz Preisfehler", "https://www.mydealz.de/rss/gruppe/preisfehler", "pepper"),
     ("Preisjäger (AT)", "https://www.preisjaeger.at/rss/gruppe/elektronik", "pepper"),
+    ("Preisjäger Grafikkarten", "https://www.preisjaeger.at/rss/gruppe/grafikkarten", "pepper"),
     ("MonsterDealz", "https://www.monsterdealz.de/elektronik-computer/feed", "blog"),
     ("DealDoktor", "https://www.dealdoktor.de/feed/", "blog"),
     ("Mein-Deal", "https://www.mein-deal.com/feed/", "blog"),
@@ -75,7 +81,7 @@ HDD = re.compile(
     r"wd elements|seagate (?:expansion|backup|one touch)|"
     r"\bwd (?:red|blue|purple|gold)\b(?!.*(?:ssd|nvme|sn\d{3}))|\b(?:5400|5\.400|7200|7\.200) ?u", re.I)
 AUSSCHLUSS = re.compile(
-    r"/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
+    r"geforce now|/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
     r"renewed|bis zu \d+ ?[%€]|gewinnspiel|smartphone|iphone|\btablet\b|\bipad\b|fernseher|"
     r"\btv\b|nintendo|playstation|\bps[45]\b|\bxbox\b(?!.*(?:headset|\bpc\b))|"
     r"tasche|rucksack|schreibtisch|laptoptisch|mystery|arcade|"
@@ -88,6 +94,23 @@ def ist_hdd(titel):
         re.search(r"festplatte", titel, re.I) and not re.search(r"\bssd\b|nvme", titel, re.I)))
 
 
+def aktuelle_grafikkarte(titel):
+    """Ab RTX 4070, bei AMD vergleichbar schnelle Karten."""
+    for reihe, nr in re.findall(r"\b(rtx|rx)[ -]?(\d{4})(?!\d)", titel, re.I):
+        nr = int(nr)
+        if reihe.lower() == "rtx" and nr >= 4070 and nr % 100 >= 70:
+            return True
+        if reihe.lower() == "rx" and (7800 <= nr < 8000 or nr >= 9070):
+            return True
+    return False
+
+
+def aktueller_prozessor(titel):
+    """Aktuelle Generationen: Ryzen 9000 und Core Ultra 200 oder neuer."""
+    return bool(re.search(r"(?:ryzen|threadripper)\b.{0,14}?\b9\d{3}[a-z0-9]*\b|\b9\d{3}x3d|"
+                          r"core ultra (?:x?\d )?[2-9]\d\d", titel, re.I))
+
+
 def hardware(titel, typ=""):
     """Kategorie oder None, wenn es keine gewünschte Hardware ist."""
     if ist_hdd(titel) or AUSSCHLUSS.search(titel):
@@ -95,6 +118,10 @@ def hardware(titel, typ=""):
     for text in (titel, typ):
         for name, muster in KATEGORIEN:
             if re.search(muster, text, re.I):
+                if name == "Grafikkarten" and not aktuelle_grafikkarte(titel):
+                    return None
+                if name == "Prozessoren" and not aktueller_prozessor(titel):
+                    return None
                 return name
     return None
 
@@ -230,7 +257,9 @@ def hersteller(shop, marke, basis):
 # ---------------------------------------------------------------- eBay (offizielle Schnittstelle)
 
 EBAY = "https://api.ebay.com"
-EBAY_SUCHEN = ["Grafikkarte", "Prozessor CPU", "Mainboard", "Arbeitsspeicher DDR5", "NVMe SSD",
+EBAY_SUCHEN = ["RTX 4070 Grafikkarte", "RTX 5070 Grafikkarte", "RTX 5080 Grafikkarte",
+               "RX 9070 XT Grafikkarte", "Ryzen 7 9800X3D", "Ryzen 9 9950X3D", "Ryzen 5 9600X",
+               "Core Ultra 7 Prozessor", "Mainboard", "Arbeitsspeicher DDR5", "NVMe SSD",
                "PC Netzteil", "Gaming Monitor", "Gaming Maus", "Gaming Tastatur", "Gaming Headset"]
 _ebay_token = {"wert": "", "bis": 0, "fuer": ""}
 
