@@ -16,6 +16,10 @@ import preisbot as bot
 # (Name, Adresse, Art). Alle sind öffentliche RSS-Feeds.
 FEEDS = [
     ("mydealz Hardware", "https://www.mydealz.de/rss/gruppe/hardware", "pepper"),
+    ("mydealz SSD", "https://www.mydealz.de/rss/gruppe/ssd", "pepper"),
+    ("mydealz Monitore", "https://www.mydealz.de/rss/gruppe/monitor", "pepper"),
+    ("mydealz Grafikkarten", "https://www.mydealz.de/rss/gruppe/grafikkarten", "pepper"),
+    ("mydealz Laptops", "https://www.mydealz.de/rss/gruppe/laptop", "pepper"),
     ("mydealz Elektronik", "https://www.mydealz.de/rss/gruppe/elektronik", "pepper"),
     ("mydealz Gaming", "https://www.mydealz.de/rss/gruppe/gaming", "pepper"),
     ("mydealz Preisfehler", "https://www.mydealz.de/rss/gruppe/preisfehler", "pepper"),
@@ -31,20 +35,24 @@ FEEDS = [
 HERSTELLER = [
     ("HyperX", "HyperX", "https://de.hyperx.com"),
     ("Keychron", "Keychron", "https://www.keychron.de"),
-    ("Minisforum", "Minisforum", "https://store.minisforum.de"),
-    ("UGREEN", "UGREEN", "https://eu.ugreen.com"),
+    ("Minisforum", "Minisforum", "https://minisforumpc.eu"),
+    ("UGREEN", "UGREEN", "https://de.ugreen.com"),
     ("Akko", "Akko", "https://akkogear.de"),
+    ("GMKtec", "GMKtec", "https://de.gmktec.com"),
+    ("Pulsar", "Pulsar", "https://eu.pulsar.gg"),
+    ("Baseus", "Baseus", "https://eu.baseus.com"),
 ]
 
 # ---------------------------------------------------------------- Nur Hardware
 
 # Reihenfolge zählt: Eine "Gaming-Tastatur für PC" ist eine Tastatur.
 KATEGORIEN = [
-    ("Zubehör", r"docking ?station|\b(?:ssd|nvme|m\.2)\b.{0,12}geh(?:ä|ae)use|^[^|+]*webcam"),
+    ("Zubehör", r"docking ?station|enclosure|\bkvm\b|(?:laptop|notebook|monitor)[- ]?(?:stand|ständer|halter|arm)|"
+                r"\b(?:ssd|nvme|m\.2)\b.{0,12}geh(?:ä|ae)use|^[^|+]*webcam"),
     ("Laptops", r"laptop|notebook(?!sbilliger)|macbook|thinkpad|chromebook|msi (?:cyborg|katana|vector|raider)|omen 1[4-8]"),
     ("PCs", r"gaming[- ]pc|mini[- ]?pc|desktop[- ]pc|komplett[- ]?pc|barebone|optiplex"),
     ("Monitore", r"monitor(?!halter|arm)|ultrawide|odyssey|ultragear"),
-    ("Netzteile", r"pc-netzteil|\bnetzteil(?!.*(?:usb|gan|laptop))|\bpsu\b|80 ?plus|\b\d{3,4} ?w\b.*\batx 3"),
+    ("Netzteile", r"pc-netzteil|\bnetzteil(?!.*(?:usb|gan|laptop))|\bpsu\b|\b80 ?plus|\b\d{3,4} ?w\b.*\batx 3"),
     ("Gehäuse", r"pc[- ]gehäuse|midi[- ]?tower|tower[- ]gehäuse|\bgehäuse\b"),
     ("Kühlung", r"wasserkühl|cpu[- ]?kühler|luftkühler|\baio\b|gehäuselüfter|pwm[- ]?lüfter|"
                 r"kraken|coreliquid|liquid freezer|uni fan|wärmeleitpaste|\blüfter"),
@@ -70,7 +78,9 @@ AUSSCHLUSS = re.compile(
     r"/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
     r"renewed|bis zu \d+ ?[%€]|gewinnspiel|smartphone|iphone|\btablet\b|\bipad\b|fernseher|"
     r"\btv\b|nintendo|playstation|\bps[45]\b|\bxbox\b(?!.*(?:headset|\bpc\b))|"
-    r"tasche|rucksack|schreibtisch", re.I)
+    r"tasche|rucksack|schreibtisch|laptoptisch|mystery|arcade|"
+    # Tastaturen mit fremdem Layout und doppelte Shop-Seiten in anderen Sprachen
+    r"\biso[- ](?:uk|fr|it|es|nordic)\b|\bansi\b|russisch|\bcaja\b|\ben 1\b", re.I)
 
 
 def ist_hdd(titel):
@@ -158,6 +168,9 @@ def feed(name, url, art, f):
         return werte_blog_aus(xml, f, name)
     treffer = bot.werte_mydealz_aus(xml, f, alle=True, fehlergruppe=url.endswith("/preisfehler"))
     for t in treffer:
+        t["bild"] = t["bild"].replace("/re/150x150/", "/re/300x300/")
+        if url.endswith("/monitor"):
+            t["typ"] = "Monitor"
         t["quelle"] = "Preisjäger" if "preisjaeger" in url else "mydealz"
         if "preisjaeger" in url:
             t["id"] = t["id"].replace("mydealz:", "preisjaeger:", 1)
@@ -168,7 +181,7 @@ def feed(name, url, art, f):
 
 def werte_shop_aus(daten, shop, marke, basis, jetzt=None):
     jetzt = jetzt or time.time()
-    treffer = []
+    treffer, titel_gesehen = [], set()
     for produkt in daten.get("products") or []:
         bestes = None
         for v in produkt.get("variants") or []:
@@ -181,13 +194,18 @@ def werte_shop_aus(daten, shop, marke, basis, jetzt=None):
                     bestes = (p, alt)
         if not bestes or bot.rabatt(*bestes) < 10:
             continue
-        bilder = produkt.get("images") or [{}]
+        if produkt["title"].lower() in titel_gesehen:
+            continue
+        titel_gesehen.add(produkt["title"].lower())
+        bild = (produkt.get("images") or [{}])[0].get("src", "")
+        if "cdn.shopify.com" in bild:
+            bild += ("&" if "?" in bild else "?") + "width=480"  # kleine Fassung, lädt schneller
         treffer.append({
             "id": f"shop:{shop}:{produkt['handle']}", "quelle": shop, "haendler": shop + " Shop",
             "titel": produkt["title"], "typ": produkt.get("product_type") or "", "marke": marke,
             "preis": bestes[0], "vorher": bestes[1], "prozent": bot.rabatt(*bestes),
             "link": f"{basis}/products/{urllib.parse.quote(produkt['handle'])}",
-            "bild": bilder[0].get("src", ""), "preisfehler": False, "alarm": False,
+            "bild": bild, "preisfehler": False, "alarm": False,
             "unsicher": True, "live": True, "zeit": jetzt,
             "vorher_name": "Früherer Preis laut Shop"})
     return treffer

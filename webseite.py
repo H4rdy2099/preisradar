@@ -21,8 +21,6 @@ def main():
     if not any(q["ok"] for q in stand["quellen"]):
         raise SystemExit("Keine Quelle erreichbar, die alte Website bleibt online.")
     del stand["einstellungen"]
-    for d in stand["deals"]:
-        d["bild"] = ""  # fremde Produktbilder nicht öffentlich weiterverbreiten
     ZIEL.mkdir(exist_ok=True)
     (ZIEL / "stand.json").write_text(json.dumps(stand, ensure_ascii=False), encoding="utf-8")
     shutil.copy(bot.ORDNER / "index.html", ZIEL / "index.html")

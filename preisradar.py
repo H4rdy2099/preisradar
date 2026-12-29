@@ -44,8 +44,17 @@ class Radar:
             # Einträge der ersten Version kennen noch keinen Händler.
             self.deals = {k: d for k, d in json.loads(
                 SPEICHER.read_text(encoding="utf-8")).items() if "haendler" in d}
+            self._raeume_auf()
         except (OSError, ValueError):
             self.deals = {}
+
+    def _raeume_auf(self):
+        """Gespeichertes nach den aktuellen Regeln neu einordnen."""
+        shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER)
+        for k, d in list(self.deals.items()):
+            d["kategorie"] = quellen.hardware(d["titel"], d.get("typ", ""))
+            if not d["kategorie"] or (k.startswith("shop:") and not d["link"].startswith(shops)):
+                del self.deals[k]
 
     # ------------------------------------------------ Quellen abfragen
     def pruefe(self, sofort=False):
