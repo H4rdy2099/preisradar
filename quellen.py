@@ -204,6 +204,37 @@ def feed(name, url, art, f):
     return treffer
 
 
+# ---------------------------------------------------------------- Abgelaufene Deals
+
+def pruefbar(link):
+    return bool(re.match(r"https://www\.(mydealz\.de|preisjaeger\.at|monsterdealz\.de)/", link))
+
+
+def ist_abgelaufen(link):
+    """True, False oder None, wenn die Seite keine klare Auskunft gibt."""
+    anfrage = urllib.request.Request(link, headers={
+        "User-Agent": "Preisradar/3 (privat)", "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=20) as a:
+            roh = a.read()
+            if a.headers.get("Content-Encoding") == "gzip":
+                roh = gzip.decompress(roh)
+    except urllib.error.HTTPError as e:
+        return True if e.code in (404, 410) else None
+    except OSError:
+        return None
+    return lese_status(link, roh.decode("utf-8", "replace"))
+
+
+def lese_status(link, seite):
+    if "monsterdealz" in link:
+        nummer = re.search(r"/(\d+)/?$", link)
+        klassen = nummer and re.search(rf'post-{nummer.group(1)}\b[^"]*', seite)
+        return "status-expired" in klassen.group(0) if klassen else None
+    treffer = re.search(r'"isExpired":(true|false)', seite)
+    return treffer.group(1) == "true" if treffer else None
+
+
 # ---------------------------------------------------------------- Hersteller-Shops
 
 def werte_shop_aus(daten, shop, marke, basis, jetzt=None):
@@ -258,7 +289,7 @@ def hersteller(shop, marke, basis):
 
 EBAY = "https://api.ebay.com"
 EBAY_SUCHEN = ["RTX 4070 Grafikkarte", "RTX 5070 Grafikkarte", "RTX 5080 Grafikkarte",
-               "RX 9070 XT Grafikkarte", "Ryzen 7 9800X3D", "Ryzen 9 9950X3D", "Ryzen 5 9600X",
+               "RTX 5070 Ti Grafikkarte", "RX 9070 XT Grafikkarte", "RX 9070 Grafikkarte", "Ryzen 7 9800X3D", "Ryzen 9 9950X3D", "Ryzen 5 9600X",
                "Core Ultra 7 Prozessor", "Mainboard", "Arbeitsspeicher DDR5", "NVMe SSD",
                "PC Netzteil", "Gaming Monitor", "Gaming Maus", "Gaming Tastatur", "Gaming Headset"]
 _ebay_token = {"wert": "", "bis": 0, "fuer": ""}
@@ -289,31 +320,46 @@ def ebay_token(kennung, geheim):
     return _ebay_token["wert"]
 
 
+# Zubehör zu einer Karte ist nicht die Karte selbst.
+EBAY_ZUBEHOER = re.compile(
+    r"\b(?:für|fuer|for|passend|kompatibel|defekt|bastler|leerkarton|nur ovp|nur verpackung|backplate|"
+    r"waterblock|wasserblock|riser|halterung|adapter|ersatz\w*|kühlkörper|attrappe|dummy)\b", re.I)
+EBAY_JE_SUCHE = 15
+
+
 def werte_ebay_aus(antwort, f, jetzt=None):
+    """Günstigste Neuware gut bewerteter gewerblicher Händler."""
     jetzt = jetzt or time.time()
     treffer = []
     for a in antwort.get("itemSummaries") or []:
         try:
             titel, p = a["title"], float(a["price"]["value"])
-            vorher = float(a["marketingPrice"]["originalPrice"]["value"])
+            vorher = float(((a.get("marketingPrice") or {}).get("originalPrice") or {}).get("value") or 0)
             verkaeufer = a["seller"]
             gut = (float(verkaeufer["feedbackPercentage"]) >= 98
                    and int(verkaeufer["feedbackScore"]) >= 500)
         except (KeyError, TypeError, ValueError):
             continue
         marke = bot.finde_marke(titel, f["marken"])
-        prozent = bot.rabatt(p, vorher)
-        if (a["price"].get("currency") != "EUR" or not gut or not marke or prozent < 15
-                or verkaeufer.get("sellerAccountType") == "INDIVIDUAL"):
+        prozent = bot.rabatt(p, vorher) if vorher > p else None
+        if (a["price"].get("currency") != "EUR" or not gut or not marke
+                or verkaeufer.get("sellerAccountType") != "BUSINESS"  # nur Händler
+                or EBAY_ZUBEHOER.search(titel) or not hardware(titel)):
             continue
         treffer.append({
             "id": "ebay:" + a["itemId"], "quelle": "eBay", "titel": titel, "preis": p,
-            "vorher": vorher, "prozent": prozent, "link": a["itemWebUrl"], "preisfehler": False,
+            "vorher": vorher if prozent else None, "prozent": prozent, "link": a["itemWebUrl"], "preisfehler": False,
             "vorher_name": "Früherer Preis laut Verkäufer", "marke": marke,
             "bild": (a.get("image") or {}).get("imageUrl", ""), "zeit": jetzt, "alarm": False,
             # Streichpreise setzt der Verkäufer selbst, darum lösen sie keinen Alarm aus.
             "unsicher": True, "live": True, "haendler": "eBay"})
-    return treffer
+    if not treffer:
+        return []
+    # Auffällig billige Treffer sind meist Zubehör oder falsch eingestellt.
+    mitte = sorted(t["preis"] for t in treffer)[len(treffer) // 2]
+    treffer = [t for t in treffer if t["preis"] >= mitte * 0.4]
+    treffer.sort(key=lambda t: t["preis"])
+    return treffer[:EBAY_JE_SUCHE]
 
 
 def ebay(kennung, geheim, f):
@@ -324,7 +370,8 @@ def ebay(kennung, geheim, f):
         url = EBAY + "/buy/browse/v1/item_summary/search?" + urllib.parse.urlencode({
             "q": wort, "limit": 200,
             "filter": "price:[15..],priceCurrency:EUR,conditions:{NEW},"
-                      "buyingOptions:{FIXED_PRICE},deliveryCountry:DE"})
+                      "buyingOptions:{FIXED_PRICE},deliveryCountry:DE,"
+                      "sellerAccountTypes:{BUSINESS}"})
         for t in werte_ebay_aus(_ebay_json(urllib.request.Request(url, headers=kopf)), f):
             treffer[t["id"]] = t
     return list(treffer.values())

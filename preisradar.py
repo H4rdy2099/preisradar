@@ -25,6 +25,7 @@ SEITE = bot.ORDNER / "index.html"
 SPEICHER = bot.ORDNER / "deals.json"
 TAGE = 14
 # Gute Deals dafür sind selten, darum bleiben sie länger sichtbar.
+PRUEFUNGEN_JE_LAUF = 40
 LANGE_SICHTBAR = {"Grafikkarten", "Prozessoren"}
 
 VERSION = 3
@@ -83,6 +84,7 @@ class Radar:
             elif time.time() - self.ebay_zuletzt >= EBAY_TAKT:
                 self.ebay_zuletzt = time.time()
                 self._quelle("eBay", lambda: quellen.ebay(*ebay, breit))
+            self._pruefe_abgelaufen()
             self._melde_alarme(f)
             self._speichere()
         finally:
@@ -109,9 +111,42 @@ class Radar:
                 anzahl += 1
                 vorher = self.deals.get(t["id"], {})
                 t["entdeckt"] = vorher.get("entdeckt", jetzt)
+                for feld in ("abgelaufen", "geprueft"):
+                    if feld in vorher:
+                        t[feld] = vorher[feld]
                 t["preisfehler"] = t["preisfehler"] or vorher.get("preisfehler", False)
                 self.deals[t["id"]] = t
         self.quellen[name] = {"ok": True, "text": "", "zeit": jetzt, "anzahl": anzahl}
+
+    def _pruefe_abgelaufen(self):
+        """Fragt die Deal-Seiten, ob ein Angebot noch läuft."""
+        jetzt = time.time()
+
+        def faellig(d):
+            if d.get("live") or not quellen.pruefbar(d["link"]):
+                return False
+            pause = 12 if d.get("abgelaufen") else 1 if jetzt - d["zeit"] < 86400 else 3
+            return jetzt - d.get("geprueft", 0) >= pause * 3600
+
+        with self.schloss:
+            offen = sorted((d for d in self.deals.values() if faellig(d) and self._zeigbar(d, jetzt)),
+                           key=lambda d: d.get("geprueft", 0))[:PRUEFUNGEN_JE_LAUF]
+        weg = 0
+        for d in offen:
+            status = quellen.ist_abgelaufen(d["link"])
+            if status is not None:
+                d["abgelaufen"], d["geprueft"] = status, time.time()
+                weg += status
+            time.sleep(0.5)  # höflich bleiben
+        if offen:
+            bot.log(f"{len(offen)} Deals geprüft, {weg} davon abgelaufen")
+
+    def _zeigbar(self, d, jetzt):
+        """Liegt der Deal im angezeigten Zeitraum?"""
+        if d.get("live"):
+            return jetzt - d["zeit"] <= LIVE_GUELTIG
+        tage = d["kategorie"] in LANGE_SICHTBAR
+        return jetzt - d["zeit"] <= (TAGE * 86400 if tage else self.cfg["anzeige"].getfloat("stunden") * 3600)
 
     def _melde_alarme(self, f):
         """Telegram, falls eingerichtet. Nur frische Alarme."""
@@ -120,7 +155,7 @@ class Radar:
         grenze = time.time() - f["max_alter"] * 3600
         with self.schloss:
             frisch = [d for d in self.deals.values()
-                      if self.alarm(d, f) and d["zeit"] >= grenze]
+                      if self.alarm(d, f) and d["zeit"] >= grenze and not d.get("abgelaufen")]
         bot.verarbeite(self.cfg, quellen.zusammenfassen(frisch), self.gesehen)
 
     def _speichere(self):
@@ -159,9 +194,9 @@ class Radar:
             marken = {m.lower() for m in f["marken"]}
             deals = [d for d in self.deals.values()
                      if (d.get("live") or d["marke"].lower() in marken)
-                     # Shop-Angebote verschwinden, sobald der Shop sie nicht mehr liefert.
-                     and jetzt - d["zeit"] <= (LIVE_GUELTIG if d.get("live") else TAGE * 86400
-                                          if d["kategorie"] in LANGE_SICHTBAR else stunden * 3600)]
+                     and self._zeigbar(d, jetzt) and not d.get("abgelaufen")
+                     # Älteres nur, wenn die Deal-Seite es als aktiv bestätigt hat.
+                     and (d.get("live") or jetzt - d["zeit"] <= 86400 or d.get("geprueft"))]
             # Alarm nur, solange der Deal frisch ist.
             deals = [dict(d, alarm=self.alarm(d, f) and jetzt - d["zeit"] <= stunden * 3600)
                      for d in quellen.zusammenfassen(deals)]
