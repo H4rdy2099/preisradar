@@ -298,8 +298,8 @@ def pruefbar(link):
     return bool(re.match(r"https://www\.(mydealz\.de|preisjaeger\.at|monsterdealz\.de)/", link))
 
 
-def ist_abgelaufen(link):
-    """True, False oder None, wenn die Seite keine klare Auskunft gibt."""
+def pruefe_deal(link):
+    """(abgelaufen, Vergleichspreis). None steht für: keine klare Auskunft."""
     anfrage = urllib.request.Request(link, headers={
         "User-Agent": "Preisradar/3 (privat)", "Accept-Encoding": "gzip"})
     try:
@@ -308,10 +308,18 @@ def ist_abgelaufen(link):
             if a.headers.get("Content-Encoding") == "gzip":
                 roh = gzip.decompress(roh)
     except urllib.error.HTTPError as e:
-        return True if e.code in (404, 410) else None
+        return (True if e.code in (404, 410) else None), None
     except OSError:
-        return None
-    return lese_status(link, roh.decode("utf-8", "replace"))
+        return None, None
+    seite = roh.decode("utf-8", "replace")
+    return lese_status(link, seite), lese_vergleich(seite)
+
+
+def lese_vergleich(seite):
+    """Nächstbester Preis laut mydealz oder Preisjäger."""
+    start = seite.find("threadDetail")  # davor stehen nur ähnliche Deals
+    m = re.search(r'"nextBestPrice":(\d+(?:\.\d+)?)', seite[start:]) if start >= 0 else None
+    return float(m.group(1)) or None if m else None
 
 
 def lese_status(link, seite):

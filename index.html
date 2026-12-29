@@ -87,7 +87,7 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 <button class="hit" id="hit" hidden></button>
 <div class="head"><h2 id="ttl">Alle Deals</h2><span class="soft" id="cnt"></span></div>
 <div class="grid" id="grid"></div><button id="more" hidden>Mehr anzeigen</button></main>
-<footer><div class="in"><h2>Quellen</h2><div id="src"></div><p class="small soft">Nur neue PC-Hardware, keine HDDs. Grafikkarten ab RTX 4070 oder vergleichbar, Prozessoren ab Ryzen 9000 und Core Ultra 200. Beide bleiben bis zu 14 Tage sichtbar, andere Deals 24 Stunden. Als abgelaufen markierte Deals werden automatisch entfernt. Preise können sich ändern oder abgelaufen sein. Rabatte „laut Shop“ beruhen auf dem alten Preis, den der Shop selbst angibt. Es gilt immer der Preis im verlinkten Shop. Preise aus der Schweiz sind zum Kurs der Europäischen Zentralbank umgerechnet, Zoll, Steuern und Versand kommen dazu.</p></div></footer>
+<footer><div class="in"><h2>Quellen</h2><div id="src"></div><p class="small soft">Nur neue PC-Hardware, keine HDDs. Grafikkarten ab RTX 4070 oder vergleichbar, Prozessoren ab Ryzen 9000 und Core Ultra 200. Beide bleiben bis zu 14 Tage sichtbar, andere Deals 24 Stunden. Als abgelaufen markierte Deals werden automatisch entfernt. Angezeigt werden nur Angebote mit belegtem Vergleichspreis oder gemeldete Preisfehler. Preise können sich ändern oder abgelaufen sein. Rabatte „laut Shop“ beruhen auf dem alten Preis, den der Shop selbst angibt. Es gilt immer der Preis im verlinkten Shop. Preise aus der Schweiz sind zum Kurs der Europäischen Zentralbank umgerechnet, Zoll, Steuern und Versand kommen dazu.</p></div></footer>
 <dialog id="ald" aria-labelledby="at"><form id="af"><h2 id="at">Alarm erstellen</h2>
 <p class="soft">Du bekommst eine Nachricht, sobald der Artikel im Angebot ist.</p>
 <label>Artikel<input id="a_q" list="a_l" required minlength="2" maxlength="60" placeholder="Zum Beispiel RTX 5070" autocomplete="off"><datalist id="a_l"></datalist></label>
@@ -108,8 +108,8 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 <label class="ck" id="s_al"><input type="checkbox" id="s_a">Mit Windows starten (läuft dann unsichtbar im Hintergrund)</label>
 <p id="err" role="alert"></p><div class="end"><button class="main">Speichern</button><button type="button" id="close">Abbrechen</button><button type="button" id="quit" style="margin-left:auto">Programm beenden</button></div></form></dialog>
 <script>{
-// Alarm-Funktion (Knöpfe, Fenster, Browser-Meldungen, Mail). Zum Einschalten auf true setzen.
-const ALARME=false;
+// Alarm-Funktion mit Meldungen im Browser. Mails gibt es nur, wenn ALARM_URL gesetzt ist.
+const ALARME=true;
 const LOCAL=['localhost','127.0.0.1'].includes(location.hostname),SRC=LOCAL?'/api/stand':'stand.json',PAGE=24;
 const $=i=>document.getElementById(i);let S=null,cat='',shop='',land='',alm=[],seen=null,sig='',off=false,ended=false,show=PAGE,fav=new Set();
 try{alm=JSON.parse(localStorage.getItem('alarme'))||[]}catch{}

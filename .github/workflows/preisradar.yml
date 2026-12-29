@@ -1,7 +1,7 @@
 name: Preisradar aktualisieren
 on:
   schedule:
-    - cron: "3,18,33,48 * * * *"
+    - cron: "4-59/10 * * * *"
   workflow_dispatch:
   push:
     branches: [main]

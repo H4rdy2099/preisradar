@@ -23,9 +23,10 @@ PORT = 8765
 ADRESSE = f"http://localhost:{PORT}"
 SEITE = bot.ORDNER / "index.html"
 SPEICHER = bot.ORDNER / "deals.json"
-TAGE = 14
+TAGE = 21  # länger als die 14 Tage, nach denen ein Dauerrabatt nicht mehr zählt
+LANGE_TAGE = 14
 # Gute Deals dafür sind selten, darum bleiben sie länger sichtbar.
-PRUEFUNGEN_JE_LAUF = 40
+PRUEFUNGEN_JE_LAUF = 60
 LANGE_SICHTBAR = {"Grafikkarten", "Prozessoren"}
 
 VERSION = 3
@@ -111,9 +112,12 @@ class Radar:
                 anzahl += 1
                 vorher = self.deals.get(t["id"], {})
                 t["entdeckt"] = vorher.get("entdeckt", jetzt)
-                for feld in ("abgelaufen", "geprueft", "gemeldet"):
+                for feld in ("abgelaufen", "geprueft", "vergleich"):
                     if feld in vorher:
                         t[feld] = vorher[feld]
+                self._setze_vergleich(t)
+                gleich = vorher.get("preis") == t["preis"]
+                t["preis_seit"] = vorher.get("preis_seit", jetzt) if gleich else jetzt
                 t["preisfehler"] = t["preisfehler"] or vorher.get("preisfehler", False)
                 self.deals[t["id"]] = t
         self.quellen[name] = {"ok": True, "text": "", "zeit": jetzt, "anzahl": anzahl}
@@ -125,6 +129,8 @@ class Radar:
         def faellig(d):
             if d.get("live") or not quellen.pruefbar(d["link"]):
                 return False
+            if "vergleich" not in d:
+                return True  # Vergleichspreis noch nie abgefragt
             pause = 12 if d.get("abgelaufen") else 1 if jetzt - d["zeit"] < 86400 else 3
             return jetzt - d.get("geprueft", 0) >= pause * 3600
 
@@ -133,7 +139,10 @@ class Radar:
                            key=lambda d: d.get("geprueft", 0))[:PRUEFUNGEN_JE_LAUF]
         weg = 0
         for d in offen:
-            status = quellen.ist_abgelaufen(d["link"])
+            status, vergleich = quellen.pruefe_deal(d["link"])
+            if status is not None:
+                d["vergleich"] = vergleich or 0
+                self._setze_vergleich(d)
             if status is not None:
                 d["abgelaufen"], d["geprueft"] = status, time.time()
                 weg += status
@@ -141,12 +150,29 @@ class Radar:
         if offen:
             bot.log(f"{len(offen)} Deals geprüft, {weg} davon abgelaufen")
 
+    @staticmethod
+    def _setze_vergleich(d):
+        """Der nächstbeste Preis der Deal-Seite ist verlässlicher als der aus dem Text."""
+        if d.get("vergleich") and d["preis"] is not None:
+            teurer = d["vergleich"] > d["preis"]
+            d["vorher"] = d["vergleich"] if teurer else None
+            d["prozent"] = bot.rabatt(d["preis"], d["vergleich"]) if teurer else None
+
+    @staticmethod
+    def echtes_angebot(d, jetzt):
+        if d["preisfehler"]:
+            return True
+        if d.get("live"):
+            # Steht derselbe "Rabatt" wochenlang im Shop, ist er der normale Preis.
+            return (d["prozent"] or 0) >= 15 and jetzt - d.get("preis_seit", jetzt) < 14 * 86400
+        return (d["prozent"] or 0) >= 5
+
     def _zeigbar(self, d, jetzt):
         """Liegt der Deal im angezeigten Zeitraum?"""
         if d.get("live"):
             return jetzt - d["zeit"] <= LIVE_GUELTIG
         tage = d["kategorie"] in LANGE_SICHTBAR
-        return jetzt - d["zeit"] <= (TAGE * 86400 if tage else self.cfg["anzeige"].getfloat("stunden") * 3600)
+        return jetzt - d["zeit"] <= (LANGE_TAGE * 86400 if tage else self.cfg["anzeige"].getfloat("stunden") * 3600)
 
     def _melde_alarme(self, f):
         """Telegram, falls eingerichtet. Nur frische Alarme."""
@@ -199,7 +225,7 @@ class Radar:
                      and (d.get("live") or jetzt - d["zeit"] <= 86400 or d.get("geprueft"))]
             # Alarm nur, solange der Deal frisch ist.
             deals = [dict(d, alarm=self.alarm(d, f) and jetzt - d["zeit"] <= stunden * 3600)
-                     for d in quellen.zusammenfassen(deals)]
+                     for d in quellen.zusammenfassen(deals) if self.echtes_angebot(d, jetzt)]
             return {
                 "version": VERSION, "jetzt": jetzt, "prueft": self.prueft, "deals": deals,
                 "quellen": [dict(q, name=n) for n, q in self.quellen.items()],

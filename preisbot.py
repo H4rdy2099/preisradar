@@ -76,7 +76,7 @@ VOR_FREMDMARKE = re.compile(
 ZAHL = r"(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
 # UVP zählt absichtlich nicht als Vergleichspreis.
 VERGLEICH = re.compile(
-    r"(?:pvg|vergleichspreis\w*|preisvergleich|idealo|geizhals|bestpreis|nächster preis)"
+    r"(?:pvg|vgp|vergleichspreis\w*|preisvergleich|idealo|geizhals|bestpreis|nächster preis)"
     r"[^\d€<]{0,40}?" + ZAHL + r"(?:\s*(?:€|euro|eur)|(?<=,\d\d)(?!\d))", re.I)
 
 
