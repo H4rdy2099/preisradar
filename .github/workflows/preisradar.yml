@@ -26,9 +26,11 @@ jobs:
           python-version: "3.13"
       - uses: actions/cache@v4
         with:
-          path: deals.json
-          key: deals-${{ github.run_id }}
-          restore-keys: deals-
+          path: |
+            deals.json
+            status.json
+          key: stand-${{ github.run_id }}
+          restore-keys: stand-
       - run: python webseite.py
         env:
           KEEPA_KEY: ${{ secrets.KEEPA_KEY }}

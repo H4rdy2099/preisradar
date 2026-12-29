@@ -23,6 +23,7 @@ PORT = 8765
 ADRESSE = f"http://localhost:{PORT}"
 SEITE = bot.ORDNER / "index.html"
 SPEICHER = bot.ORDNER / "deals.json"
+STATUS = bot.ORDNER / "status.json"
 TAGE = 21  # länger als die 14 Tage, nach denen ein Dauerrabatt nicht mehr zählt
 LANGE_TAGE = 14
 # Gute Deals dafür sind selten, darum bleiben sie länger sichtbar.
@@ -51,6 +52,15 @@ class Radar:
             self._raeume_auf()
         except (OSError, ValueError):
             self.deals = {}
+        try:
+            # Damit große Shop-Listen auch nach einem Neustart nur alle 30 Minuten geladen werden.
+            alt = json.loads(STATUS.read_text(encoding="utf-8"))
+            namen = {s + " Shop" for s, _, _ in quellen.HERSTELLER}
+            if self.deals and namen <= set(alt["quellen"]):
+                self.quellen = {k: q for k, q in alt["quellen"].items() if k in namen}
+                self.shops_zuletzt = float(alt["shops_zuletzt"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
 
     def _raeume_auf(self):
         """Gespeichertes nach den aktuellen Regeln neu einordnen."""
@@ -191,6 +201,8 @@ class Radar:
             temp = SPEICHER.with_suffix(".tmp")
             temp.write_text(json.dumps(self.deals, ensure_ascii=False), encoding="utf-8")
             temp.replace(SPEICHER)
+            STATUS.write_text(json.dumps({"shops_zuletzt": self.shops_zuletzt, "quellen": self.quellen},
+                                         ensure_ascii=False), encoding="utf-8")
 
     def schleife(self):
         while True:
