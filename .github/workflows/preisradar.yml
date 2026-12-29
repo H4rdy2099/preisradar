@@ -34,11 +34,6 @@ jobs:
           KEEPA_KEY: ${{ secrets.KEEPA_KEY }}
           EBAY_ID: ${{ secrets.EBAY_ID }}
           EBAY_SECRET: ${{ secrets.EBAY_SECRET }}
-          MAIL_USER: ${{ secrets.MAIL_USER }}
-          MAIL_PASS: ${{ secrets.MAIL_PASS }}
-          MAIL_AN: ${{ secrets.MAIL_AN }}
-          MAIL_SUCHE: ${{ secrets.MAIL_SUCHE }}
-          MAIL_HOST: ${{ secrets.MAIL_HOST }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: oeffentlich

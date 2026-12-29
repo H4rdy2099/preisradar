@@ -57,7 +57,7 @@ h3{font-size:16px;line-height:1.36;font-weight:620;display:-webkit-box;-webkit-l
 .go{display:block;text-align:center;text-decoration:none;font-weight:650;background:var(--blue);color:#fff;border-radius:12px;padding:10px}.go:hover{background:#142bd6}
 details summary{cursor:pointer;line-height:36px;color:var(--soft)}details div{display:flex;flex-wrap:wrap;gap:0 14px}details a{line-height:40px}
 .act{display:flex;gap:8px}.act>*{flex:1;display:grid;place-items:center;min-height:42px;border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;padding:0 6px;background:none}
-#a_p{background:var(--tint);border-radius:16px;padding:16px;display:grid;gap:10px}#a_p .go{padding:10px 18px}#a_s div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+#a_m{display:grid;gap:14px}#a_b{background:var(--blue);border-color:var(--blue);color:#fff}#a_s div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .hit{background:var(--ok);color:var(--bg);border-radius:14px;margin-top:16px;padding:12px 16px;font-weight:600;border:0;width:100%;text-align:left}
 .empty{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:44px 24px;text-align:center}
 #more{display:block;margin:24px auto 0;padding-inline:28px}
@@ -89,10 +89,13 @@ dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}input[type=c
 <div class="grid" id="grid"></div><button id="more" hidden>Mehr anzeigen</button></main>
 <footer><div class="in"><h2>Quellen</h2><div id="src"></div><p class="small soft">Nur neue PC-Hardware, keine HDDs. Grafikkarten ab RTX 4070 oder vergleichbar, Prozessoren ab Ryzen 9000 und Core Ultra 200. Beide bleiben bis zu 14 Tage sichtbar, andere Deals 24 Stunden. Als abgelaufen markierte Deals werden automatisch entfernt. Preise können sich ändern oder abgelaufen sein. Rabatte „laut Shop“ beruhen auf dem alten Preis, den der Shop selbst angibt. Es gilt immer der Preis im verlinkten Shop. Preise aus der Schweiz sind zum Kurs der Europäischen Zentralbank umgerechnet, Zoll, Steuern und Versand kommen dazu.</p></div></footer>
 <dialog id="ald" aria-labelledby="at"><form id="af"><h2 id="at">Alarm erstellen</h2>
-<label>Was suchst du?<input id="a_q" list="a_l" required maxlength="60" placeholder="Zum Beispiel RTX 5070" autocomplete="off"><datalist id="a_l"></datalist></label>
-<label>Höchstpreis in Euro (optional)<input id="a_m" type="number" min="1" step="1"></label>
-<button class="main">In diesem Browser melden</button><p class="small soft" id="a_i">Du wirst benachrichtigt, solange diese Seite in einem Tab offen ist.</p>
-<div id="a_p"><h3>Push aufs Handy</h3><p class="small" id="a_t"></p><div class="end"><a class="go" id="a_o" target="_blank" rel="noopener">Push-Alarm öffnen</a><button type="button" id="a_c">Name kopieren</button></div></div>
+<p class="soft">Du bekommst eine Nachricht, sobald der Artikel im Angebot ist.</p>
+<label>Artikel<input id="a_q" list="a_l" required minlength="2" maxlength="60" placeholder="Zum Beispiel RTX 5070" autocomplete="off"><datalist id="a_l"></datalist></label>
+<div id="a_m" hidden><label>E-Mail-Adresse<input id="a_e" type="email" maxlength="200" autocomplete="email" placeholder="name@beispiel.de"></label>
+<input id="a_w" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+<label class="ck"><input type="checkbox" id="a_d"><span>Meine Adresse darf für diesen Alarm bei Google gespeichert werden. Jede Mail enthält einen Link zum Löschen.</span></label>
+<button class="main" id="a_b">Per Mail benachrichtigen</button></div>
+<button type="button" id="a_n">In diesem Browser melden</button><p class="small" id="a_i" role="status"></p>
 <div id="a_s"></div><button type="button" id="a_x">Schließen</button></form></dialog>
 <dialog id="dlg" aria-labelledby="dt"><form id="form"><h2 id="dt">Einstellungen</h2>
 <div class="two"><label>Alarm ab Rabatt (%)<input id="s_r" type="number" min="10" max="95" required></label><label>Prüfen alle (Minuten)<input id="s_i" type="number" min="2" max="120" step="0.5" required></label></div>
@@ -134,8 +137,7 @@ function card(d){const c=el('article'),u=safe(d.link),i=safe(d.bild),p=el('div',
  const pr=el('div','price');pr.append(el('b','',d.preis!=null?eur(d.preis):'Preis offen'));if(d.vorher)pr.append(el('span','small soft',(d.unsicher?'laut Shop statt ':'statt ')+eur(d.vorher)));if(d.prozent>0)pr.append(el('span','pc',`−${d.prozent} %`));
  const k=encodeURIComponent(d.titel.replace(/\(.*?\)|\[.*?\]|(für|ab|statt)?\s*[\d.,]+\s*€.*$/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,7).join(' ')),v=el('details','small'),w=el('div');v.append(el('summary','','Preise vergleichen'),w);
  for(const[n,x]of WO)w.append(link(wo(n,x,decodeURIComponent(k)),n));
- b.append(el('div','small soft',`${d.haendler}${d.land&&d.land!=='Deutschland'?' · '+d.land:''} · ${d.live?'jetzt im Shop':ago(d.zeit)+(d.geprueft?', aktiv geprüft '+ago(d.geprueft):'')}`),el('h3','',d.titel),pr);if(u){b.append(link(u,'Zum Deal','go'));const t=`${d.titel}\n${d.preis!=null?eur(d.preis):''}${d.vorher?' statt '+eur(d.vorher):''} bei ${d.haendler}\n${u}`,x=el('div','act'),m=el('a','','Mail'),s=el('a','','SMS'),a=el('button','','Alarm');
-  m.href='mailto:?subject='+encodeURIComponent('Angebot: '+d.titel.slice(0,80))+'&body='+encodeURIComponent(t);s.href='sms:?&body='+encodeURIComponent(t);m.title='Dieses Angebot per Mail verschicken';s.title='Dieses Angebot per SMS verschicken';a.type='button';a.title='Bei ähnlichen Angeboten benachrichtigen';a.onclick=()=>alarm(MG.concat(MC).filter(n=>hits(n,d)).pop()||d.kategorie);x.append(m,s,a);b.append(x)}
+ b.append(el('div','small soft',`${d.haendler}${d.land&&d.land!=='Deutschland'?' · '+d.land:''} · ${d.live?'jetzt im Shop':ago(d.zeit)+(d.geprueft?', aktiv geprüft '+ago(d.geprueft):'')}`),el('h3','',d.titel),pr);if(u){b.append(link(u,'Zum Deal','go'));const x=el('div','act'),a=el('button','','Alarm bei Angebot');a.type='button';a.onclick=()=>alarm(MG.concat(MC).filter(n=>hits(n,d)).pop()||(d.marke+' '+d.kategorie));x.append(a);b.append(x)}
  b.append(v);if(!d.live)b.append(el('div','small soft','Gefunden über '+d.quelle+(d.umgerechnet?'. Aus Franken umgerechnet, ohne Zoll und Versand.':'')));c.append(p,b);return c}
 function best(){const d=[...S.deals].sort(rank)[0],b=$('best');b.classList.toggle('al',!!d?.alarm);
  if(!d){b.replaceChildren(el('span','pill','Radar ist an'),el('h2','','Noch kein passender Deal'),el('p','','Neue Treffer erscheinen hier von selbst.'));return}
@@ -167,24 +169,24 @@ async function load(){if(ended)return;try{const r=await fetch(SRC,{cache:'no-sto
   if(n!==sig&&(!busy||!sig)){sig=n;draw()}notify();check()}catch{off=true}live()}
 $('q').oninput=$('min').oninput=$('sort').onchange=()=>{show=PAGE;if(S)draw()};$('land').onchange=()=>{land=$('land').value;show=PAGE;draw()};
 $('shop').onchange=()=>{shop=$('shop').value;show=PAGE;draw()};$('more').onclick=()=>{show+=PAGE;draw()};
-// Muss mit THEMA in alarme.py übereinstimmen.
-const THEMA='preisradar-h4rdy2099-',slug=t=>t.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+// Adresse des Google-Skripts für Mail-Alarme. Leer: nur Meldungen im Browser.
+const ALARM_URL='';
 const KAT=['Grafikkarten','Prozessoren','Mainboards','RAM','SSDs','Netzteile','Gehäuse','Kühlung','Monitore','Tastaturen','Mäuse','Headsets','Laptops','PCs','Netzwerk','Zubehör'];
 function hits(q,d){const t=(d.titel+' '+d.marke+' '+d.kategorie).toLowerCase();return q.toLowerCase()==='preisfehler'?d.alarm:q.toLowerCase().trim().split(/\s+/).every(w=>t.includes(w))}
 const store=()=>{try{localStorage.setItem('alarme',JSON.stringify(alm))}catch{}};
-const found=a=>S.deals.filter(d=>hits(a.q,d)&&(!a.max||(d.preis!=null&&d.preis<=a.max)));
-function push(){const q=$('a_q').value.trim(),k=['Preisfehler',...MG,...MC,...KAT].find(x=>x.toLowerCase()===q.toLowerCase());$('a_p').hidden=!q;$('a_o').hidden=$('a_c').hidden=!k;
- if(k){$('a_o').href='https://ntfy.sh/'+THEMA+slug(k);$('a_t').textContent=`Installiere die kostenlose App ntfy und abonniere dort „${THEMA+slug(k)}“. Dann kommt jeder neue Deal zu „${k}“ aufs Handy, auch wenn diese Seite zu ist. Der Höchstpreis gilt dort nicht.`}
- else $('a_t').textContent='Push gibt es für die Modelle und Kategorien aus der Vorschlagsliste. Eigene Suchwörter gehen mit der Meldung im Browser.'}
-function mine(){$('a_s').replaceChildren(...(alm.length?[el('h3','','Deine Alarme')]:[]),...alm.map((a,i)=>{const r=el('div'),b=el('button','','Löschen');b.type='button';b.onclick=()=>{alm.splice(i,1);store();mine()};r.append(el('span','',a.q+(a.max?`, bis ${eur(a.max)}`:'')),b);return r}))}
-function alarm(q){$('a_q').value=q||$('q').value.trim();$('a_m').value='';$('a_i').textContent='Du wirst benachrichtigt, solange diese Seite in einem Tab offen ist.';$('a_l').replaceChildren(...['Preisfehler',...MG,...MC,...KAT].map(x=>new Option(x)));push();mine();if(!$('ald').open)$('ald').showModal()}
+const found=a=>S.deals.filter(d=>hits(a.q,d));
+function mine(){$('a_s').replaceChildren(...(alm.length?[el('h3','','Deine Alarme')]:[]),...alm.map((a,i)=>{const r=el('div'),b=el('button','','Löschen');b.type='button';b.onclick=()=>{alm.splice(i,1);store();mine()};r.append(el('span','',a.q),b);return r}))}
+function alarm(q){$('a_q').value=q||$('q').value.trim();$('a_i').textContent='';$('a_m').hidden=!ALARM_URL;$('a_l').replaceChildren(...['Preisfehler',...MG,...MC,...KAT].map(x=>new Option(x)));mine();if(!$('ald').open)$('ald').showModal()}
 function check(){let n=[],q='';for(const a of alm){const f=found(a).filter(d=>!a.seen.includes(d.id));if(!f.length)continue;n.push(...f);q=a.q;a.seen=[...a.seen,...f.map(d=>d.id)].slice(-400);
   if('Notification'in window&&Notification.permission==='granted')try{const x=new Notification(`Alarm: ${a.q}`,{body:f.slice(0,3).map(d=>`${d.titel.slice(0,60)}${d.preis!=null?', '+eur(d.preis):''}`).join('\n'),tag:'alarm-'+a.q});x.onclick=()=>{window.focus();x.close()}}catch{}}
  if(n.length){store();$('hit').hidden=false;$('hit').textContent=n.length===1?`Neuer Treffer für deinen Alarm „${q}“: ansehen`:`${n.length} neue Treffer für deine Alarme: ansehen`;$('hit').onclick=()=>{$('q').value=q.toLowerCase()==='preisfehler'?'':q;cat=q.toLowerCase()==='preisfehler'?'!':'';shop=land=$('land').value='';$('hit').hidden=true;draw()}}}
-$('bell').onclick=()=>alarm();$('a_q').oninput=push;$('a_x').onclick=()=>$('ald').close();
-$('a_c').onclick=async()=>{const t=$('a_o').href.split('/').pop();try{await navigator.clipboard.writeText(t);$('a_c').textContent='Kopiert'}catch{$('a_c').textContent=t}setTimeout(()=>$('a_c').textContent='Name kopieren',2500)};
-$('af').onsubmit=async e=>{e.preventDefault();const a={q:$('a_q').value.trim(),max:+$('a_m').value||null,seen:[]};if(!a.q||!S)return;let p='denied';if('Notification'in window)p=await Notification.requestPermission();
- a.seen=found(a).map(d=>d.id);alm=alm.filter(x=>x.q.toLowerCase()!==a.q.toLowerCase()).concat(a);store();mine();$('a_i').textContent=(a.seen.length?`Gespeichert. ${a.seen.length} passende Angebote gibt es schon.`:'Gespeichert.')+(p==='granted'?' Du bekommst eine Meldung, solange die Seite offen ist.':' Dein Browser blockiert Meldungen. Neue Treffer siehst du oben auf der Seite.')};
+$('bell').onclick=()=>alarm();$('a_x').onclick=()=>$('ald').close();
+$('a_n').onclick=async()=>{if(!$('a_q').reportValidity()||!S)return;const a={q:$('a_q').value.trim(),seen:[]};let p='denied';if('Notification'in window)p=await Notification.requestPermission();
+ a.seen=found(a).map(d=>d.id);alm=alm.filter(x=>x.q.toLowerCase()!==a.q.toLowerCase()).concat(a);store();mine();$('a_i').textContent=(a.seen.length?`Gespeichert. ${a.seen.length===1?'Ein passendes Angebot gibt':a.seen.length+' passende Angebote gibt'} es schon.`:'Gespeichert.')+(p==='granted'?' Du bekommst eine Meldung, solange diese Seite offen ist.':' Dein Browser blockiert Meldungen. Neue Treffer siehst du oben auf der Seite.')};
+$('af').onsubmit=async e=>{e.preventDefault();if(!ALARM_URL)return $('a_n').click();const i=$('a_i');
+ if(!$('a_e').value.trim()){i.textContent='Bitte gib deine E-Mail-Adresse ein.';$('a_e').focus();return}if(!$('a_d').checked){i.textContent='Bitte stimme der Speicherung zu, sonst können wir dir nicht schreiben.';$('a_d').focus();return}
+ $('a_b').disabled=true;i.textContent='Wird gesendet …';
+ try{const r=await fetch(ALARM_URL,{method:'POST',body:JSON.stringify({mail:$('a_e').value,artikel:$('a_q').value,website:$('a_w').value})}),j=await r.json();i.textContent=String(j.text||'');if(j.ok)$('a_d').checked=false}catch{i.textContent='Das hat nicht geklappt. Versuch es später noch einmal.'}$('a_b').disabled=false};
 if(LOCAL){$('now').hidden=$('open').hidden=false;
  $('now').onclick=async()=>{$('now').disabled=true;try{await post('/api/pruefen')}catch{}setTimeout(load,400)};
  $('open').onclick=()=>{if(!S)return;const e=S.einstellungen;$('s_r').value=e.min_rabatt;$('s_i').value=e.intervall;$('s_h').value=e.stunden;$('s_m').value=e.marken;$('s_k').value=$('s_ei').value=$('s_es').value='';$('s_kd').checked=$('s_ed').checked=false;$('s_kdl').hidden=!e.keepa;$('s_edl').hidden=!e.ebay;$('s_kt').textContent=e.keepa?'Keepa ist verbunden. Leer lassen zum Behalten.':'Optional, für Amazon-Preise.';$('s_et').textContent=e.ebay?'eBay ist verbunden. Leer lassen zum Behalten.':'Optional und kostenlos über developer.ebay.com.';$('s_al').hidden=e.autostart===null;$('s_a').checked=!!e.autostart;$('err').textContent='';$('dlg').showModal()};

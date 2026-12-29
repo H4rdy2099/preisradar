@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 
-import alarme
 import preisbot as bot
 import preisradar
 
@@ -27,8 +26,6 @@ def main():
     shutil.copy(bot.ORDNER / "index.html", ZIEL / "index.html")
     for q in stand["quellen"]:
         print("ok    " if q["ok"] else "FEHLER", q["name"], q.get("anzahl", q["text"]))
-    alarme.sende(radar, stand["deals"])
-    radar._speichere()
     print(len(stand["deals"]), "Deals veröffentlicht")
 
 

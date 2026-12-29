@@ -280,7 +280,7 @@ class Anfrage(BaseHTTPRequestHandler):
             "Content-Type": art, "Content-Length": str(len(daten)), "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
             "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; "
-            "style-src 'unsafe-inline'; img-src https: data:; connect-src 'self'; "
+            "style-src 'unsafe-inline'; img-src https: data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; "
             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}.items():
             self.send_header(k, v)
         self.end_headers()
