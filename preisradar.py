@@ -35,6 +35,8 @@ EBAY_TAKT = 15 * 60  # Sekunden, bleibt weit unter dem Tageslimit von eBay
 SHOP_TAKT = 30 * 60
 VERLAUF_MAX = 20
 LIVE_GUELTIG = 80 * 60  # so lange gilt ein Shop-Angebot ohne neue Bestätigung
+EBAY_GUELTIG = 40 * 60
+PRUEF_TAKT = 9 * 60  # Sekunden zwischen zwei Ablaufprüfungen desselben Deals
 
 
 class Radar:
@@ -74,6 +76,7 @@ class Radar:
         shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER)
         for k, d in list(self.deals.items()):
             d["kategorie"] = quellen.hardware(d["titel"], d.get("typ", ""))
+            d["stichwort"] = quellen.stichworte(d["titel"], d["kategorie"], d.get("typ", ""))
             if not d["kategorie"] or (d["preis"] is None and not d["preisfehler"]) or (k.startswith("shop:") and not d["link"].startswith(shops)):
                 del self.deals[k]
 
@@ -127,10 +130,11 @@ class Radar:
                 if not t["kategorie"] or (t["preis"] is None and not t["preisfehler"]):
                     continue
                 anzahl += 1
+                t["stichwort"] = quellen.stichworte(t["titel"], t["kategorie"], t.get("typ", ""))
                 vorher = self.deals.get(t["id"], {})
                 t["entdeckt"] = vorher.get("entdeckt", jetzt)
                 for feld in ("abgelaufen", "geprueft", "vergleich"):
-                    if feld in vorher:
+                    if feld in vorher and not t.get("live"):
                         t[feld] = vorher[feld]
                 self._setze_vergleich(t)
                 gleich = vorher.get("preis") == t["preis"]
@@ -138,6 +142,12 @@ class Radar:
                 t["verlauf"] = self._verlauf(vorher, t["preis"], jetzt)
                 t["preisfehler"] = t["preisfehler"] or vorher.get("preisfehler", False)
                 self.deals[t["id"]] = t
+            if name.endswith(" Shop"):
+                # Steht ein Produkt nicht mehr reduziert in der Liste, ist das Angebot vorbei.
+                da = {t["id"] for t in treffer}
+                for d in self.deals.values():
+                    if d.get("live") and d["haendler"] == name and d["id"] not in da:
+                        d["abgelaufen"] = True
         self.quellen[name] = {"ok": True, "text": "", "zeit": jetzt, "anzahl": anzahl}
 
     @staticmethod
@@ -159,8 +169,9 @@ class Radar:
                 return False
             if "vergleich" not in d:
                 return True  # Vergleichspreis noch nie abgefragt
-            pause = 12 if d.get("abgelaufen") else 1 if jetzt - d["zeit"] < 86400 else 3
-            return jetzt - d.get("geprueft", 0) >= pause * 3600
+            if not d.get("abgelaufen") and not self.echtes_angebot(d, jetzt):
+                return False  # wird ohnehin nicht angezeigt
+            return jetzt - d.get("geprueft", 0) >= (12 * 3600 if d.get("abgelaufen") else PRUEF_TAKT)
 
         with self.schloss:
             offen = sorted((d for d in self.deals.values() if faellig(d) and self._zeigbar(d, jetzt)),
@@ -198,7 +209,7 @@ class Radar:
     def _zeigbar(self, d, jetzt):
         """Liegt der Deal im angezeigten Zeitraum?"""
         if d.get("live"):
-            return jetzt - d["zeit"] <= LIVE_GUELTIG
+            return jetzt - d["zeit"] <= (EBAY_GUELTIG if d["quelle"] == "eBay" else LIVE_GUELTIG)
         tage = d["kategorie"] in LANGE_SICHTBAR
         return jetzt - d["zeit"] <= (LANGE_TAGE * 86400 if tage else self.cfg["anzeige"].getfloat("stunden") * 3600)
 

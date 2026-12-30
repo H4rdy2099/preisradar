@@ -28,6 +28,10 @@ import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
+# Später dazugekommen. Bestehende Einstellungen werden einmalig ergänzt.
+NEUE_MARKEN = ("Beats, soundcore, Skullcandy, JLab, Technics, JVC, HIFIMAN, Audio-Technica, AKG, Shure, RØDE, Rode, "
+               "DJI, Fifine, Maono, Behringer, OBSBOT, EarFun, SoundPEATS, Edifier, Moondrop, Bang & Olufsen, "
+               "Teufel, Sonos, CMF, Zowie, Endgame Gear, Pulsar, SkyPAD, Wallhack, Artisan, Lamzu, Akko")
 ORDNER = Path(__file__).resolve().parent
 CONFIG = ORDNER / "config.ini"
 GESEHEN = ORDNER / "gesehen.json"
@@ -59,7 +63,8 @@ STANDARD = {
                   "PowerColor, XFX, Zotac, Gainward, Palit, INNO3D, PNY, NVIDIA, GeForce, Radeon, "
                   "Ryzen, G.Skill, TeamGroup, Patriot, Lexar, ADATA, Verbatim, Solidigm, KIOXIA, "
                   "Glorious, Keychron, Turtle Beach, Elgato, EIZO, ViewSonic, Medion, Minisforum, "
-                  "Synology, QNAP, UGREEN, KOORUI, Titan Army, iBuyPower, Captiva, x-kom",
+                  "Synology, QNAP, UGREEN, KOORUI, Titan Army, iBuyPower, Captiva, x-kom, " + NEUE_MARKEN,
+        "marken_stand": "2",
     },
 }
 
@@ -356,6 +361,12 @@ def lade_config():
     cfg = configparser.ConfigParser(interpolation=None)
     cfg.read_dict(STANDARD)
     cfg.read(CONFIG, encoding="utf-8")
+    datei = configparser.ConfigParser(interpolation=None)
+    datei.read(CONFIG, encoding="utf-8")
+    if datei.has_option("filter", "marken") and not datei.has_option("filter", "marken_stand"):
+        alt = [m.strip() for m in datei["filter"]["marken"].split(",") if m.strip()]
+        da = {m.lower() for m in alt}
+        cfg["filter"]["marken"] = ", ".join(alt + [m for m in NEUE_MARKEN.split(", ") if m.lower() not in da])
     return cfg
 
 

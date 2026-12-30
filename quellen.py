@@ -32,12 +32,20 @@ FEEDS = [
     ("mydealz Elektronik", "https://www.mydealz.de/rss/gruppe/elektronik", "pepper"),
     ("mydealz Gaming", "https://www.mydealz.de/rss/gruppe/gaming", "pepper"),
     ("mydealz Preisfehler", "https://www.mydealz.de/rss/gruppe/preisfehler", "pepper"),
+    ("mydealz Kopfhörer", "https://www.mydealz.de/rss/gruppe/kopfhoerer", "pepper"),
+    ("mydealz In-Ear", "https://www.mydealz.de/rss/gruppe/in-ear-kopfhoerer", "pepper"),
+    ("mydealz Over-Ear", "https://www.mydealz.de/rss/gruppe/over-ear-kopfhoerer", "pepper"),
+    ("mydealz Mikrofone", "https://www.mydealz.de/rss/gruppe/mikrofone", "pepper"),
+    ("mydealz Gaming-Headsets", "https://www.mydealz.de/rss/gruppe/gaming-headset", "pepper"),
+    ("mydealz Gaming-Mäuse", "https://www.mydealz.de/rss/gruppe/gaming-maus", "pepper"),
+    ("mydealz PC-Zubehör", "https://www.mydealz.de/rss/gruppe/pc-zubehoer", "pepper"),
     ("Preisjäger (AT)", "https://www.preisjaeger.at/rss/gruppe/elektronik", "pepper"),
     ("Preisjäger Grafikkarten", "https://www.preisjaeger.at/rss/gruppe/grafikkarten", "pepper"),
     ("Preisjäger Monitore", "https://www.preisjaeger.at/rss/gruppe/monitor", "pepper"),
     ("Preisjäger SSD", "https://www.preisjaeger.at/rss/gruppe/ssd", "pepper"),
     ("Preisjäger Prozessoren", "https://www.preisjaeger.at/rss/gruppe/prozessoren", "pepper"),
     ("Preisjäger Computer", "https://www.preisjaeger.at/rss/gruppe/computer", "pepper"),
+    ("Preisjäger Kopfhörer", "https://www.preisjaeger.at/rss/gruppe/kopfhoerer", "pepper"),
     ("Preisjäger Gaming", "https://www.preisjaeger.at/rss/gruppe/gaming", "pepper"),
     ("Sparhamster (AT)", "https://www.sparhamster.at/feed/", "blog"),
     ("Preispirat (CH)", "https://www.preispirat.ch/feed/", "schweiz"),
@@ -59,6 +67,8 @@ HERSTELLER = [
     ("GMKtec", "GMKtec", "https://de.gmktec.com"),
     ("Pulsar", "Pulsar", "https://eu.pulsar.gg"),
     ("Baseus", "Baseus", "https://eu.baseus.com"),
+    ("Skullcandy", "Skullcandy", "https://www.skullcandy.eu"),
+    ("Sennheiser", "Sennheiser", "https://eu.sennheiser-hearing.com"),
 ]
 
 # ---------------------------------------------------------------- Nur Hardware
@@ -69,11 +79,14 @@ KATEGORIEN = [
                 r"\b(?:ssd|nvme|m\.2)\b.{0,12}geh(?:ä|ae)use|^[^|+]*webcam"),
     ("Laptops", r"laptop|notebook(?!sbilliger)|macbook|thinkpad|chromebook|probook|elitebook|omnibook|latitude|ideapad|vivobook|zenbook|msi (?:cyborg|katana|vector|raider)|omen 1[4-8]"),
     ("PCs", r"gaming[- ]pc|mini[- ]?pc|desktop[- ]pc|komplett[- ]?pc|barebone|optiplex"),
-    ("Monitore", r"monitor(?!halter|arm)|ultrawide|odyssey|ultragear"),
+    ("Mauspads", r"^(?!.*(?:\b(?:gaming-?|funk)?maus\b|tastatur|keyboard)).*(?:mauspad|mouse ?pad|mausmatte|mouse ?mat\b|desk ?mat\b|glass pad)"),
+    ("Mikrofone", r"^(?!.*(?:headset|kopfh|ohrh|earbuds|headphone|webcam|partybox|karaoke|\bin-?ear)).*"
+                  r"(?:mikrofon(?!arm|ständer|stativ|prozessor)|microphone|\bmic\b|\bsm ?(?:7b|57|58)\b|podmic|\bseiren\b|quadcast|procast)"),
+    ("Monitore", r"^(?!.*(?:kopfh|over-?ear|headphone|marshall)).*(?:monitor(?!halter|arm)|ultrawide|odyssey|ultragear)"),
     ("Netzteile", r"pc-netzteil|\bnetzteil(?!.*(?:usb|gan|laptop))|\bpsu\b|\b80 ?plus|\b\d{3,4} ?w\b.*\batx 3"),
     ("Gehäuse", r"pc[- ]gehäuse|midi[- ]?tower|tower[- ]gehäuse|\bgehäuse\b"),
     ("Kühlung", r"wasserkühl|cpu[- ]?kühler|luftkühler|\baio\b|gehäuselüfter|pwm[- ]?lüfter|"
-                r"kraken|coreliquid|liquid freezer|uni fan|wärmeleitpaste|\blüfter"),
+                r"kraken(?!.*(?:headset|kopfh))|coreliquid|liquid freezer|uni fan|wärmeleitpaste|\blüfter"),
     ("Mainboards", r"mainboard|motherboard|\b[abxzh]\d{3}[em]?\b(?=.*(?:wifi|gaming|plus|aorus|strix|tuf|\bice\b|\bax\b|\bam[45]\b|\blga))"),
     ("Grafikkarten", r"grafikkarte|geforce|radeon|\brtx ?\d{4}|\brx ?\d{4}|\barc [ab]\d{3}"),
     ("Prozessoren", r"prozessor|\bcpu\b|\bryzen\b|core ultra|core i[3579]|threadripper"),
@@ -81,7 +94,10 @@ KATEGORIEN = [
     ("SSDs", r"\bssd\b|\bnvme\b"),
     ("Tastaturen", r"tastatur|keyboard|keypad"),
     ("Mäuse", r"\bmaus\b|\bmouse\b|gaming-?maus|funkmaus|mauspad"),
-    ("Headsets", r"headset"),
+    ("Headsets", r"headset(?!-funktion)|\b[ps]lyr\b"),
+    ("Kopfhörer", r"^(?!.*(?:ladegerät|ladestation|transmitter|flugzeug-adapter|hülle|soft ?case|(?<!charging )\bcase\b|\bbag\b)).*"
+                  r"(?:kopfhörer|ohrhörer|\bin-?ears?\b|\bover-?ear|\bon-?ear|earbuds?\b|earphones?|headphones?|airpods|\bbuds\b|linkbuds|"
+                  r"nothing ear|\bw[hfi]-[a-z]*\d{3,4}|quietcomfort|momentum (?:\d|true)|accentum|sonos (?:ultra )?ace)"),
     ("Netzwerk", r"router|fritz!?box|repeater|access ?point|netzwerkkarte|\bnas\b|diskstation|"
                  r"netzwerk[- ]?switch|\d+[- ]port[- ]switch"),
     ("Zubehör", r"webcam|docking ?station|usb-?c?[- ]hub|capture ?card|stream ?deck|"
@@ -96,7 +112,7 @@ AUSSCHLUSS = re.compile(
     r"geforce now|/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
     r"renewed|bis zu \d+ ?[%€]|gewinnspiel|smartphone|iphone|\btablet\b|\bipad\b|fernseher|"
     r"\btv\b|nintendo|playstation|\bps[45]\b|\bxbox\b(?!.*(?:headset|\bpc\b))|"
-    r"^(?!.*(?:headset|gaming)).*kopfhörer|"
+    r"versicherung|allnet|\bflat\b|\bpixel \d|trade.?in|renoviert|open box|sammeldeal|fly more|"
     r"tasche|rucksack|schreibtisch|laptoptisch|mystery|arcade|"
     # Tastaturen mit fremdem Layout und doppelte Shop-Seiten in anderen Sprachen
     r"\biso[- ](?:uk|fr|it|es|nordic)\b|\bansi\b|russisch|\bcaja\b|\ben 1\b", re.I)
@@ -137,6 +153,23 @@ def hardware(titel, typ=""):
                     return None
                 return name
     return None
+
+
+def stichworte(titel, kategorie, typ=""):
+    """Damit die Suche nach In-Ear auch AirPods findet und die nach Glasmauspad englische Titel."""
+    if kategorie == "Mauspads":
+        return "Glasmauspad" if re.search(r"glas|glass|\batlas\b|moonstone|\bsp-00\d", titel, re.I) else ""
+    if kategorie != "Kopfhörer":
+        return ""
+    t = titel + " " + typ
+    if re.search(r"over-?ear|on-?ear|airpods max|\bwh-|sonos (?:ultra )?ace|quietcomfort (?!.*buds)|momentum \d", t, re.I):
+        art = "Over-Ear"
+    elif re.search(r"\bin-?ear|earbud|\bbuds\b|linkbuds|airpods|ohrhörer|true wireless|\bwf-|nothing ear|earphone", t, re.I):
+        art = "In-Ear"
+    else:
+        art = ""
+    anc = re.search(r"\banc\b|\ba\.n\.c|noise[- ]?cancell?|geräuschunterdrück|\bw[hf]-1000|airpods pro|\dnc\b", t, re.I)
+    return (art + (" ANC Noise Cancelling" if anc else "")).strip()
 
 
 # ---------------------------------------------------------------- MonsterDealz, DealDoktor
@@ -388,7 +421,8 @@ EBAY = "https://api.ebay.com"
 EBAY_SUCHEN = ["RTX 4070 Grafikkarte", "RTX 5070 Grafikkarte", "RTX 5080 Grafikkarte",
                "RTX 5070 Ti Grafikkarte", "RX 9070 XT Grafikkarte", "RX 9070 Grafikkarte", "Ryzen 7 9800X3D", "Ryzen 9 9950X3D", "Ryzen 5 9600X",
                "Core Ultra 7 Prozessor", "Mainboard", "Arbeitsspeicher DDR5", "NVMe SSD",
-               "PC Netzteil", "Gaming Monitor", "Gaming Maus", "Gaming Tastatur", "Gaming Headset"]
+               "PC Netzteil", "Gaming Monitor", "Gaming Maus", "Gaming Tastatur", "Gaming Headset",
+               "Over-Ear Kopfhörer", "In-Ear Kopfhörer", "Glas Mauspad", "USB Mikrofon"]
 _ebay_token = {"wert": "", "bis": 0, "fuer": ""}
 
 
