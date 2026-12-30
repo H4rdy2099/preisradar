@@ -31,6 +31,20 @@ jobs:
             status.json
           key: stand-${{ github.run_id }}
           restore-keys: stand-
+      # Razer: höchstens einmal pro Stunde, ein Fehler hier stoppt die Website nicht.
+      - uses: actions/cache@v4
+        with:
+          path: razer.json
+          key: razer-${{ github.run_id }}
+          restore-keys: razer-
+      - name: Razer-Übersicht lesen
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          if python razer.py faellig; then
+            pip install -q playwright==1.63.0
+            python razer.py
+          fi
       - run: python webseite.py
         env:
           KEEPA_KEY: ${{ secrets.KEEPA_KEY }}

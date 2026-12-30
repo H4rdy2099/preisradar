@@ -18,6 +18,7 @@ from pathlib import Path
 
 import preisbot as bot
 import quellen
+import razer
 
 PORT = 8765
 ADRESSE = f"http://localhost:{PORT}"
@@ -73,7 +74,7 @@ class Radar:
 
     def _raeume_auf(self):
         """Gespeichertes nach den aktuellen Regeln neu einordnen."""
-        shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER)
+        shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER) + (razer.BASIS + "/",)
         for k, d in list(self.deals.items()):
             d["kategorie"] = quellen.hardware(d["titel"], d.get("typ", ""))
             d["stichwort"] = quellen.stichworte(d["titel"], d["kategorie"], d.get("typ", ""))
@@ -96,6 +97,8 @@ class Radar:
                 self.shops_zuletzt = time.time()
                 for shop, marke, basis in quellen.HERSTELLER:
                     self._quelle(shop + " Shop", lambda: quellen.hersteller(shop, marke, basis))
+            if razer.gespeichert():  # gibt es nur bei GitHub
+                self._quelle("Razer Shop", razer.treffer)
             if key:
                 self._quelle("Keepa (Amazon)", lambda: bot.pruefe_keepa(self.cfg, f))
             else:
