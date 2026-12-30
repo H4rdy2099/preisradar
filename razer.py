@@ -13,6 +13,7 @@ import preisbot as bot
 DATEI = bot.ORDNER / "razer.json"
 BASIS = "https://www.razer.com"
 TAKT = 55 * 60
+STAND = 2  # erhöhen, wenn alte gespeicherte Daten neu gelesen werden sollen
 SEITEN = [("gaming-mice", "Gaming-Maus"), ("gaming-keyboards", "Gaming-Tastatur"),
           ("gaming-audio", "Gaming-Headset"), ("gaming-mouse-mats", "Gaming-Mauspad"),
           ("content-creation", ""), ("gaming-laptops", "Gaming-Laptop")]
@@ -39,7 +40,8 @@ LESEN = """() => {
     aus.push({sku, name: c.querySelector('h3')?.textContent || '', alt: euro(alt), neu: euro(neu),
               waehrung: (alt?.textContent || '').includes('€') ? 'EUR' : '',
               lager: c.querySelector('a[aria-label^="BUY"]') ? 'inStock' : '',
-              bild: c.querySelector('img')?.src || '', url});
+              bild: [...c.querySelectorAll('img')].flatMap(i => [i.src, i.dataset.src || ''])
+                .find(u => u.startsWith('https://') && !/icon/i.test(u)) || '', url});
   }
   return aus;
 }"""
@@ -149,8 +151,8 @@ def treffer():
 def main():
     alt = gespeichert()
     if "faellig" in sys.argv:
-        sys.exit(0 if not alt or time.time() - alt["zeit"] >= TAKT else 1)
-    neu = {"zeit": time.time(), "fehler": "", "treffer": []}
+        sys.exit(0 if not alt or alt.get("stand") != STAND or time.time() - alt["zeit"] >= TAKT else 1)
+    neu = {"stand": STAND, "zeit": time.time(), "fehler": "", "treffer": []}
     try:
         neu["treffer"] = lade()
     except bot.QuellenFehler as e:
