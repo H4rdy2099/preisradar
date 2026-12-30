@@ -80,7 +80,7 @@ KATEGORIEN = [
     ("Laptops", r"laptop|notebook(?!sbilliger)|macbook|thinkpad|chromebook|probook|elitebook|omnibook|latitude|ideapad|vivobook|zenbook|msi (?:cyborg|katana|vector|raider)|omen 1[4-8]"),
     ("PCs", r"gaming[- ]pc|mini[- ]?pc|desktop[- ]pc|komplett[- ]?pc|barebone|optiplex"),
     ("Mauspads", r"^(?!.*(?:\b(?:gaming-?|funk)?maus\b|tastatur|keyboard)).*(?:mauspad|mouse ?pad|mausmatte|mouse ?mat\b|desk ?mat\b|glass pad)"),
-    ("Mikrofone", r"^(?!.*(?:headset|kopfh|ohrh|earbuds|headphone|webcam|partybox|karaoke|\bin-?ear)).*"
+    ("Mikrofone", r"^(?!.*(?:headset|kopfh|ohrh|earbuds|headphone|webcam|\bcloud\b|partybox|karaoke|\bin-?ear)).*"
                   r"(?:mikrofon(?!arm|ständer|stativ|prozessor)|microphone|\bmic\b|\bsm ?(?:7b|57|58)\b|podmic|\bseiren\b|quadcast|procast)"),
     ("Monitore", r"^(?!.*(?:kopfh|over-?ear|headphone|marshall)).*(?:monitor(?!halter|arm)|ultrawide|odyssey|ultragear)"),
     ("Netzteile", r"pc-netzteil|\bnetzteil(?!.*(?:usb|gan|laptop))|\bpsu\b|\b80 ?plus|\b\d{3,4} ?w\b.*\batx 3"),
@@ -94,7 +94,7 @@ KATEGORIEN = [
     ("SSDs", r"\bssd\b|\bnvme\b"),
     ("Tastaturen", r"tastatur|keyboard|keypad"),
     ("Mäuse", r"\bmaus\b|\bmouse\b|gaming-?maus|funkmaus|mauspad"),
-    ("Headsets", r"headset(?!-funktion)|\b[ps]lyr\b"),
+    ("Headsets", r"headset(?!-funktion)|gaming-kopfhörer|\b[ps]lyr\b|^(?=.*hyperx).*\bcloud\b"),
     ("Kopfhörer", r"^(?!.*(?:ladegerät|ladestation|transmitter|flugzeug-adapter|hülle|soft ?case|(?<!charging )\bcase\b|\bbag\b)).*"
                   r"(?:kopfhörer|ohrhörer|\bin-?ears?\b|\bover-?ear|\bon-?ear|earbuds?\b|earphones?|headphones?|airpods|\bbuds\b|linkbuds|"
                   r"nothing ear|\bw[hfi]-[a-z]*\d{3,4}|quietcomfort|momentum (?:\d|true)|accentum|sonos (?:ultra )?ace)"),
@@ -162,9 +162,11 @@ def stichworte(titel, kategorie, typ=""):
     if kategorie != "Kopfhörer":
         return ""
     t = titel + " " + typ
-    if re.search(r"over-?ear|on-?ear|airpods max|\bwh-|sonos (?:ultra )?ace|quietcomfort (?!.*buds)|momentum \d", t, re.I):
+    if re.search(r"open-?ear|clip ?buds|accentum (?:clip|open)|\bopen$", t.strip(), re.I) or re.search(r"\bpush\b.*\bopen\b", titel, re.I):
+        art = "Open-Ear"
+    elif re.search(r"over-?ear|on-?ear|airpods max|\bwh-|sonos (?:ultra )?ace|quietcomfort (?!.*buds)|momentum \d|\bhd ?\d{2,3}|\bhdb|accentum (?!true)|\bcrusher|\bhesh|\baviator", t, re.I):
         art = "Over-Ear"
-    elif re.search(r"\bin-?ear|earbud|\bbuds\b|linkbuds|airpods|ohrhörer|true wireless|\bwf-|nothing ear|earphone", t, re.I):
+    elif re.search(r"\bin-?ear|earbud|\bbuds\b|linkbuds|airpods|ohrhörer|true wireless|\bwf-|nothing ear|earphone|\bie ?\d{2,3}\b", t, re.I):
         art = "In-Ear"
     else:
         art = ""
@@ -431,7 +433,11 @@ def _ebay_json(anfrage):
         with urllib.request.urlopen(anfrage, timeout=30) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        hinweis = ". Bitte Client-ID und Secret prüfen" if e.code in (400, 401) else ""
+        try:  # nur eBays eigenes Fehlerwort, zum Beispiel invalid_client
+            grund = re.sub(r"[^a-z_]", "", str(json.loads(e.read()).get("error") or ""))[:40]
+        except (OSError, ValueError, AttributeError):
+            grund = ""
+        hinweis = (f" {grund}" if grund else "") + (". Bitte Client-ID und Secret prüfen" if e.code in (400, 401) else "")
         raise bot.QuellenFehler(f"eBay antwortet mit Fehler {e.code}{hinweis}") from None
     except (OSError, ValueError):
         raise bot.QuellenFehler("eBay ist nicht erreichbar") from None
@@ -493,7 +499,22 @@ def werte_ebay_aus(antwort, f, jetzt=None):
     return treffer[:EBAY_JE_SUCHE]
 
 
+def ebay_schluessel(kennung, geheim):
+    """Häufige Verwechslungen erkennen. Der Text enthält nie einen Schlüssel."""
+    kennung, geheim = kennung.strip(" \"'"), geheim.strip(" \"'")
+    if re.match(r"(?:PRD|SBX)-", kennung) and not re.match(r"(?:PRD|SBX)-", geheim):
+        kennung, geheim = geheim, kennung  # vertauscht eingetragen
+    if "-SBX-" in kennung or geheim.startswith("SBX-"):
+        raise bot.QuellenFehler("eBay: Das sind Sandbox-Schlüssel, gebraucht werden die aus Production")
+    if "-PRD-" not in kennung:
+        raise bot.QuellenFehler("eBay: EBAY_ID ist keine App ID (Client ID)")
+    if not geheim.startswith("PRD-"):
+        raise bot.QuellenFehler("eBay: EBAY_SECRET ist keine Cert ID (Client Secret)")
+    return kennung, geheim
+
+
 def ebay(kennung, geheim, f):
+    kennung, geheim = ebay_schluessel(kennung, geheim)
     kopf = {"Authorization": "Bearer " + ebay_token(kennung, geheim),
             "X-EBAY-C-MARKETPLACE-ID": "EBAY_DE"}
     treffer = {}

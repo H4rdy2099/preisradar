@@ -105,6 +105,8 @@ class Radar:
             elif time.time() - self.ebay_zuletzt >= EBAY_TAKT:
                 self.ebay_zuletzt = time.time()
                 self._quelle("eBay", lambda: quellen.ebay(*ebay, breit))
+                if not self.quellen["eBay"]["ok"]:
+                    self.ebay_zuletzt = 0  # beim nächsten Mal gleich wieder versuchen
             self._pruefe_abgelaufen()
             self._melde_alarme(f)
             self._speichere()
