@@ -19,6 +19,7 @@ from pathlib import Path
 import preisbot as bot
 import quellen
 import razer
+import shops as shopseiten
 
 PORT = 8765
 ADRESSE = f"http://localhost:{PORT}"
@@ -65,7 +66,7 @@ class Radar:
             else:
                 ebay_stand = {}
             self.quellen = dict(ebay_stand)
-            namen = {s + " Shop" for s, _, _ in quellen.HERSTELLER}
+            namen = {s + " Shop" for s in [h[0] for h in quellen.HERSTELLER] + list(shopseiten.SHOPS)}
             if self.deals and namen <= set(alt["quellen"]):
                 self.quellen = {k: q for k, q in alt["quellen"].items() if k in namen} | ebay_stand
                 self.shops_zuletzt = float(alt["shops_zuletzt"])
@@ -74,7 +75,8 @@ class Radar:
 
     def _raeume_auf(self):
         """Gespeichertes nach den aktuellen Regeln neu einordnen."""
-        shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER) + (razer.BASIS + "/",)
+        shops = tuple(basis + "/" for _, _, basis in quellen.HERSTELLER) + (razer.BASIS + "/",) + tuple(
+            s[0] + "/" for s in shopseiten.SHOPS.values())
         for k, d in list(self.deals.items()):
             d["kategorie"] = quellen.hardware(d["titel"], d.get("typ", ""))
             d["stichwort"] = quellen.stichworte(d["titel"], d["kategorie"], d.get("typ", ""))
@@ -97,6 +99,8 @@ class Radar:
                 self.shops_zuletzt = time.time()
                 for shop, marke, basis in quellen.HERSTELLER:
                     self._quelle(shop + " Shop", lambda: quellen.hersteller(shop, marke, basis))
+                for shop in shopseiten.SHOPS:
+                    self._quelle(shop + " Shop", lambda: shopseiten.lade(shop, f["marken"]))
             if razer.gespeichert():  # gibt es nur bei GitHub
                 self._quelle("Razer Shop", razer.treffer)
             if key:
@@ -208,7 +212,7 @@ class Radar:
             return True
         if d.get("live"):
             # Steht derselbe "Rabatt" wochenlang im Shop, ist er der normale Preis.
-            return (d["prozent"] or 0) >= 15 and jetzt - d.get("preis_seit", jetzt) < 14 * 86400
+            return (d["prozent"] or 0) >= (15 if d.get("unsicher", True) else 5) and jetzt - d.get("preis_seit", jetzt) < 14 * 86400
         return (d["prozent"] or 0) >= 5
 
     def _zeigbar(self, d, jetzt):
