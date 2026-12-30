@@ -33,6 +33,7 @@ LANGE_SICHTBAR = {"Grafikkarten", "Prozessoren"}
 VERSION = 3
 EBAY_TAKT = 15 * 60  # Sekunden, bleibt weit unter dem Tageslimit von eBay
 SHOP_TAKT = 30 * 60
+VERLAUF_MAX = 20
 LIVE_GUELTIG = 80 * 60  # so lange gilt ein Shop-Angebot ohne neue Bestätigung
 
 
@@ -53,11 +54,17 @@ class Radar:
         except (OSError, ValueError):
             self.deals = {}
         try:
-            # Damit große Shop-Listen auch nach einem Neustart nur alle 30 Minuten geladen werden.
+            # Bei GitHub startet das Programm jedes Mal neu. Die Abstände müssen trotzdem gelten.
             alt = json.loads(STATUS.read_text(encoding="utf-8"))
+            if "eBay" in alt["quellen"]:
+                self.ebay_zuletzt = float(alt["ebay_zuletzt"])
+                ebay_stand = {"eBay": alt["quellen"]["eBay"]}
+            else:
+                ebay_stand = {}
+            self.quellen = dict(ebay_stand)
             namen = {s + " Shop" for s, _, _ in quellen.HERSTELLER}
             if self.deals and namen <= set(alt["quellen"]):
-                self.quellen = {k: q for k, q in alt["quellen"].items() if k in namen}
+                self.quellen = {k: q for k, q in alt["quellen"].items() if k in namen} | ebay_stand
                 self.shops_zuletzt = float(alt["shops_zuletzt"])
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -128,9 +135,20 @@ class Radar:
                 self._setze_vergleich(t)
                 gleich = vorher.get("preis") == t["preis"]
                 t["preis_seit"] = vorher.get("preis_seit", jetzt) if gleich else jetzt
+                t["verlauf"] = self._verlauf(vorher, t["preis"], jetzt)
                 t["preisfehler"] = t["preisfehler"] or vorher.get("preisfehler", False)
                 self.deals[t["id"]] = t
         self.quellen[name] = {"ok": True, "text": "", "zeit": jetzt, "anzahl": anzahl}
+
+    @staticmethod
+    def _verlauf(vorher, preis, jetzt):
+        """Liste aus [Zeit, Preis]. Unter 1 % Unterschied sind es meist nur Wechselkurse."""
+        v = list(vorher.get("verlauf") or [])
+        if not v and vorher.get("preis"):
+            v = [[round(vorher.get("preis_seit", vorher.get("entdeckt", jetzt))), vorher["preis"]]]
+        if preis and (not v or abs(preis - v[-1][1]) >= v[-1][1] * 0.01):
+            v.append([round(jetzt), preis])
+        return v[-VERLAUF_MAX:]
 
     def _pruefe_abgelaufen(self):
         """Fragt die Deal-Seiten, ob ein Angebot noch läuft."""
@@ -201,7 +219,7 @@ class Radar:
             temp = SPEICHER.with_suffix(".tmp")
             temp.write_text(json.dumps(self.deals, ensure_ascii=False), encoding="utf-8")
             temp.replace(SPEICHER)
-            STATUS.write_text(json.dumps({"shops_zuletzt": self.shops_zuletzt, "quellen": self.quellen},
+            STATUS.write_text(json.dumps({"shops_zuletzt": self.shops_zuletzt, "ebay_zuletzt": self.ebay_zuletzt, "quellen": self.quellen},
                                          ensure_ascii=False), encoding="utf-8")
 
     def schleife(self):

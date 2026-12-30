@@ -96,6 +96,7 @@ AUSSCHLUSS = re.compile(
     r"geforce now|/\s?monat|\bmtl\b|monatlich|\bvertrag|\btarif|refurb|generalüberholt|gebraucht|b-ware|"
     r"renewed|bis zu \d+ ?[%€]|gewinnspiel|smartphone|iphone|\btablet\b|\bipad\b|fernseher|"
     r"\btv\b|nintendo|playstation|\bps[45]\b|\bxbox\b(?!.*(?:headset|\bpc\b))|"
+    r"^(?!.*(?:headset|gaming)).*kopfhörer|"
     r"tasche|rucksack|schreibtisch|laptoptisch|mystery|arcade|"
     # Tastaturen mit fremdem Layout und doppelte Shop-Seiten in anderen Sprachen
     r"\biso[- ](?:uk|fr|it|es|nordic)\b|\bansi\b|russisch|\bcaja\b|\ben 1\b", re.I)

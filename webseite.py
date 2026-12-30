@@ -24,6 +24,8 @@ def main():
     ZIEL.mkdir(exist_ok=True)
     (ZIEL / "stand.json").write_text(json.dumps(stand, ensure_ascii=False), encoding="utf-8")
     shutil.copy(bot.ORDNER / "index.html", ZIEL / "index.html")
+    for name in ("app.webmanifest", "icon-192.png", "icon-512.png"):
+        shutil.copy(bot.ORDNER / "app" / name, ZIEL / name)
     for q in stand["quellen"]:
         print("ok    " if q["ok"] else "FEHLER", q["name"], q.get("anzahl", q["text"]))
     print(len(stand["deals"]), "Deals veröffentlicht")
