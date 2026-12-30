@@ -58,7 +58,7 @@ class Radar:
         try:
             # Bei GitHub startet das Programm jedes Mal neu. Die Abstände müssen trotzdem gelten.
             alt = json.loads(STATUS.read_text(encoding="utf-8"))
-            if "eBay" in alt["quellen"]:
+            if alt["quellen"].get("eBay", {}).get("ok"):
                 self.ebay_zuletzt = float(alt["ebay_zuletzt"])
                 ebay_stand = {"eBay": alt["quellen"]["eBay"]}
             else:
