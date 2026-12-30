@@ -125,6 +125,8 @@ def ist_hdd(titel):
 
 def aktuelle_grafikkarte(titel):
     """Ab RTX 4070, bei AMD vergleichbar schnelle Karten."""
+    if re.search(r"glacier|water ?block|wasserblock|wasserkühler|backplate|kühler für|kabel\b", titel, re.I):
+        return False  # Zubehör für eine Karte
     for reihe, nr in re.findall(r"\b(rtx|rx)[ -]?(\d{4})(?!\d)", titel, re.I):
         nr = int(nr)
         if reihe.lower() == "rtx" and nr >= 4070 and nr % 100 >= 70:

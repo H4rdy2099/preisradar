@@ -1,4 +1,4 @@
-"""Angebotsseiten großer Shops: Alternate, Caseking, Logitech G und JBL.
+"""Angebotsseiten großer Shops: Alternate, Caseking und Logitech G.
 
 Gelesen werden nur normale Übersichtsseiten und nur, wenn die robots.txt des Shops es erlaubt.
 Lehnt ein Shop den Abruf ab, wird das als Fehler angezeigt und nicht umgangen.
@@ -99,30 +99,12 @@ def logitech(seite, basis, typ):
                        bot.preis(preise.group(1)), bot.preis(preise.group(2)), link[-1], bild[-1] if bild else "")
 
 
-def jbl(seite, basis, typ):
-    for k in seite.split('class="product-tile')[1:]:
-        try:
-            d = json.loads(html.unescape(suche(r'data-product-details="([^"]*)"', k)))
-        except ValueError:
-            continue
-        neu, alt = suche(r'class="sales[^"]*".*?content="([\d.]+)"', k), suche(r'class="strike-through list.*?content="([\d.]+)"', k)
-        if not neu or not alt or re.search(r"ausverkauft|nicht verfügbar|generalüberholt", text(k), re.I):
-            continue
-        name = html.unescape(d["name"])
-        yield deal("JBL", basis, d["id"], f"{'' if 'JBL' in name else 'JBL '}{name} ({typ})", float(neu), float(alt),
-                   suche(r'<a href="([^"]+)"', k), suche(r'<img [^>]*?src="([^"]+)"', k))
-
-
 SHOPS = {
     "Alternate": ("https://www.alternate.de", alternate, [("/TagesDeals", "")]),
     "Caseking": ("https://www.caseking.de", caseking, [("/sale/sale-" + s, "") for s in (
         "grafikkarten", "cpu", "mainboard", "ram", "laufwerke", "netzteile", "pc-gehaeuse", "luftkuehlung",
         "wasserkuehlung", "monitore", "peripherie", "gaming-pc")]),
     "Logitech G": ("https://www.logitechg.com", logitech, [("/de-de/shop/gaming-deals", "")]),
-    "JBL": ("https://de.jbl.com", jbl, [
-        ("/over-ear-kopfh%C3%B6rer/", "Over-Ear-Kopfhörer"), ("/on-ear-kopfh%C3%B6rer/", "On-Ear-Kopfhörer"),
-        ("/in-ear-kopfhorer/", "In-Ear-Kopfhörer"), ("/gaming-headsets/", "Gaming-Headset"),
-        ("/gaming-microphones/", "Mikrofon")]),
 }
 
 
